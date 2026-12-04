@@ -147,6 +147,30 @@ QtObject {
         saveState();
     }
 
+    function getColorIndex(gadgetId) {
+        if (manager.stateMap[gadgetId] && manager.stateMap[gadgetId].colorIndex !== undefined) {
+            return manager.stateMap[gadgetId].colorIndex;
+        }
+        return 0;
+    }
+
+    function setColorIndex(gadgetId, index) {
+        var updated = Object.assign({}, manager.stateMap);
+        if (!updated[gadgetId]) {
+            updated[gadgetId] = { enabled: true, x: 100, y: 100, colorIndex: index };
+        } else {
+            updated[gadgetId].colorIndex = index;
+        }
+        manager.stateMap = updated;
+        saveState();
+    }
+
+    function cycleColor(gadgetId, paletteLength) {
+        var len = paletteLength && paletteLength > 0 ? paletteLength : 1;
+        var next = (getColorIndex(gadgetId) + 1) % len;
+        setColorIndex(gadgetId, next);
+    }
+
     // ── IPC Handler para manipulación remota ─────────────────────
     property IpcHandler ipcHandler: IpcHandler {
         target: "gadgets"

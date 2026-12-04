@@ -24,6 +24,8 @@ Scope {
     property bool panelVisible: Root.GadgetsManager.isEnabled("calendar")
     property int posX: Root.GadgetsManager.getPosition("calendar", 100, 700).x
     property int posY: Root.GadgetsManager.getPosition("calendar", 100, 700).y
+    property int colorIndex: Root.GadgetsManager.getColorIndex("calendar")
+    readonly property color gadgetColor: Root.Theme.getGadgetColor(colorIndex)
 
     Connections {
         target: Root.GadgetsManager
@@ -32,6 +34,7 @@ Scope {
             var pos = Root.GadgetsManager.getPosition("calendar", 100, 700);
             calendar.posX = pos.x;
             calendar.posY = pos.y;
+            calendar.colorIndex = Root.GadgetsManager.getColorIndex("calendar");
         }
     }
 
@@ -142,8 +145,30 @@ Scope {
                 }
             }
 
+            // Botón sutil de actualizar color al pasar el cursor
+            Text {
+                id: colorBtn
+                anchors.verticalCenter: closeBtn.verticalCenter
+                anchors.right: closeBtn.left
+                anchors.rightMargin: 10
+                z: 100
+                text: "󰑐"
+                font.family: Root.Theme.iconFont
+                font.pixelSize: 14
+                color: colorHover.hovered ? calendar.gadgetColor : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
+                opacity: dragArea.containsMouse ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                HoverHandler { id: colorHover }
+                TapHandler {
+                    enabled: dragArea.containsMouse
+                    onTapped: Root.GadgetsManager.cycleColor("calendar", Root.Theme.gadgetPalette.length)
+                }
+            }
+
             // Botón sutil de cierre al pasar el cursor
             Text {
+                id: closeBtn
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: 6
@@ -158,6 +183,7 @@ Scope {
 
                 HoverHandler { id: closeHover }
                 TapHandler {
+                    enabled: dragArea.containsMouse
                     onTapped: Root.GadgetsManager.setEnabled("calendar", false)
                 }
             }
@@ -182,9 +208,9 @@ Scope {
                             text: "‹"
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 20
-                            color: Qt.rgba(Root.Theme.primary.r,
-                                           Root.Theme.primary.g,
-                                           Root.Theme.primary.b, 0.9)
+                            color: Qt.rgba(calendar.gadgetColor.r,
+                                           calendar.gadgetColor.g,
+                                           calendar.gadgetColor.b, 0.9)
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -198,7 +224,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 22
                         font.weight: Font.Bold
-                        color: Qt.lighter(Root.Theme.primary, 1.2)
+                        color: Qt.lighter(calendar.gadgetColor, 1.2)
                         horizontalAlignment: Text.AlignHCenter
                     }
                     Item {
@@ -210,9 +236,9 @@ Scope {
                             text: "›"
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 20
-                            color: Qt.rgba(Root.Theme.primary.r,
-                                           Root.Theme.primary.g,
-                                           Root.Theme.primary.b, 0.9)
+                            color: Qt.rgba(calendar.gadgetColor.r,
+                                           calendar.gadgetColor.g,
+                                           calendar.gadgetColor.b, 0.9)
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -235,9 +261,9 @@ Scope {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
-                            color: Qt.rgba(Root.Theme.primary.r,
-                                           Root.Theme.primary.g,
-                                           Root.Theme.primary.b, 0.55)
+                            color: Qt.rgba(calendar.gadgetColor.r,
+                                           calendar.gadgetColor.g,
+                                           calendar.gadgetColor.b, 0.55)
                         }
                     }
                 }
@@ -277,7 +303,7 @@ Scope {
                                 height: 34
                                 radius: 17
                                 visible: parent.isToday
-                                color: Root.Theme.primary
+                                color: calendar.gadgetColor
                             }
 
                             Text {
@@ -286,10 +312,10 @@ Scope {
                                 font.family: Root.Theme.fontFamily
                                 font.pixelSize: 16
                                 color: parent.isToday
-                                       ? "black"
-                                       : Qt.rgba(Root.Theme.primary.r,
-                                                 Root.Theme.primary.g,
-                                                 Root.Theme.primary.b, 1)
+                                       ? ((0.299 * calendar.gadgetColor.r + 0.587 * calendar.gadgetColor.g + 0.114 * calendar.gadgetColor.b) > 0.5 ? "black" : "white")
+                                       : Qt.rgba(calendar.gadgetColor.r,
+                                                 calendar.gadgetColor.g,
+                                                 calendar.gadgetColor.b, 1)
                                 font.weight: parent.isToday ? Font.Bold : Font.Normal
                             }
                         }

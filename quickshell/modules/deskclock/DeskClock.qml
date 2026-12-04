@@ -18,6 +18,8 @@ Scope {
     property bool panelVisible: Root.GadgetsManager.isEnabled("deskclock")
     property int posX: Root.GadgetsManager.getPosition("deskclock", 1420, 100).x
     property int posY: Root.GadgetsManager.getPosition("deskclock", 1420, 100).y
+    property int colorIndex: Root.GadgetsManager.getColorIndex("deskclock")
+    readonly property color gadgetColor: Root.Theme.getGadgetColor(colorIndex)
 
     Connections {
         target: Root.GadgetsManager
@@ -26,6 +28,7 @@ Scope {
             var pos = Root.GadgetsManager.getPosition("deskclock", 1420, 100);
             deskClock.posX = pos.x;
             deskClock.posY = pos.y;
+            deskClock.colorIndex = Root.GadgetsManager.getColorIndex("deskclock");
         }
     }
 
@@ -204,8 +207,30 @@ Scope {
                 }
             }
 
+            // Botón sutil de actualizar color al pasar el cursor
+            Text {
+                id: colorBtn
+                anchors.verticalCenter: closeBtn.verticalCenter
+                anchors.right: closeBtn.left
+                anchors.rightMargin: 10
+                z: 100
+                text: "󰑐"
+                font.family: Root.Theme.iconFont
+                font.pixelSize: 16
+                color: colorHover.hovered ? deskClock.gadgetColor : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
+                opacity: dragArea.containsMouse ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                HoverHandler { id: colorHover }
+                TapHandler {
+                    enabled: dragArea.containsMouse
+                    onTapped: Root.GadgetsManager.cycleColor("deskclock", Root.Theme.gadgetPalette.length)
+                }
+            }
+
             // Botón sutil de cierre al pasar el cursor
             Text {
+                id: closeBtn
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: 8
@@ -220,6 +245,7 @@ Scope {
 
                 HoverHandler { id: closeHover }
                 TapHandler {
+                    enabled: dragArea.containsMouse
                     onTapped: Root.GadgetsManager.setEnabled("deskclock", false)
                 }
             }
@@ -239,10 +265,10 @@ Scope {
                     font.family: Root.Theme.fontFamily
                     font.pixelSize: 168
                     font.weight: Font.Bold
-                    color: Qt.lighter(Root.Theme.primary, 1.2)
+                    color: Qt.lighter(deskClock.gadgetColor, 1.2)
                     horizontalAlignment: Text.AlignHCenter
                     style: Text.Sunken
-                    styleColor: Root.Theme.primary
+                    styleColor: deskClock.gadgetColor
                 }
 
                 // Medidor de progreso del día
@@ -257,16 +283,16 @@ Scope {
                         Layout.preferredHeight: 14
                         Layout.alignment: Qt.AlignHCenter
                         radius: 7
-                        color: Qt.rgba(Root.Theme.primary.r,
-                                      Root.Theme.primary.g,
-                                      Root.Theme.primary.b, 0.15)
+                        color: Qt.rgba(deskClock.gadgetColor.r,
+                                      deskClock.gadgetColor.g,
+                                      deskClock.gadgetColor.b, 0.15)
 
                         Rectangle {
                             id: fill
                             width: Math.max(14, parent.width * deskClock.dayProgress)
                             height: parent.height
                             radius: 7
-                            color: Qt.lighter(Root.Theme.primary, 1.3)
+                            color: Qt.lighter(deskClock.gadgetColor, 1.3)
                             Behavior on width {
                                 NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
                             }
@@ -280,7 +306,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 17
                         font.weight: Font.DemiBold
-                        color: Qt.lighter(Root.Theme.primary, 1.2)
+                        color: Qt.lighter(deskClock.gadgetColor, 1.2)
                         horizontalAlignment: Text.AlignHCenter
                     }
                 }
@@ -293,12 +319,12 @@ Scope {
                     text: deskClock.message
                     font.family: Root.Theme.fontFamily
                     font.pixelSize: 21
-                    color: Qt.lighter(Root.Theme.primary, 1.1)
+                    color: Qt.lighter(deskClock.gadgetColor, 1.1)
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     wrapMode: Text.WordWrap
                     style: Text.Sunken
-                    styleColor: Root.Theme.primary
+                    styleColor: deskClock.gadgetColor
                 }
 
                 Item { Layout.fillHeight: true }

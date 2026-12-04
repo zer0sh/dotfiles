@@ -17,6 +17,8 @@ Scope {
     property bool panelVisible: Root.GadgetsManager.isEnabled("dailyspark")
     property int posX: Root.GadgetsManager.getPosition("dailyspark", 560, 720).x
     property int posY: Root.GadgetsManager.getPosition("dailyspark", 560, 720).y
+    property int colorIndex: Root.GadgetsManager.getColorIndex("dailyspark")
+    readonly property color gadgetColor: Root.Theme.getGadgetColor(colorIndex)
 
     Connections {
         target: Root.GadgetsManager
@@ -25,6 +27,7 @@ Scope {
             var pos = Root.GadgetsManager.getPosition("dailyspark", 560, 720);
             dailySpark.posX = pos.x;
             dailySpark.posY = pos.y;
+            dailySpark.colorIndex = Root.GadgetsManager.getColorIndex("dailyspark");
         }
     }
 
@@ -156,8 +159,30 @@ Scope {
                 }
             }
 
+            // Botón sutil de actualizar color al pasar el cursor
+            Text {
+                id: colorBtn
+                anchors.verticalCenter: closeBtn.verticalCenter
+                anchors.right: closeBtn.left
+                anchors.rightMargin: 10
+                z: 100
+                text: "󰑐"
+                font.family: Root.Theme.iconFont
+                font.pixelSize: 14
+                color: colorHover.hovered ? dailySpark.gadgetColor : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
+                opacity: dragArea.containsMouse ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                HoverHandler { id: colorHover }
+                TapHandler {
+                    enabled: dragArea.containsMouse
+                    onTapped: Root.GadgetsManager.cycleColor("dailyspark", Root.Theme.gadgetPalette.length)
+                }
+            }
+
             // Botón sutil de cierre al pasar el cursor
             Text {
+                id: closeBtn
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: 6
@@ -172,6 +197,7 @@ Scope {
 
                 HoverHandler { id: closeHover }
                 TapHandler {
+                    enabled: dragArea.containsMouse
                     onTapped: Root.GadgetsManager.setEnabled("dailyspark", false)
                 }
             }
@@ -189,7 +215,7 @@ Scope {
                     font.pixelSize: 15
                     font.italic: true
                     font.weight: Font.Medium
-                    color: Root.Theme.textPrimary
+                    color: dailySpark.colorIndex === 0 ? Root.Theme.textPrimary : dailySpark.gadgetColor
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
                     lineHeight: 1.3
@@ -205,7 +231,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
-                        color: Qt.lighter(Root.Theme.primary, 1.2)
+                        color: Qt.lighter(dailySpark.gadgetColor, 1.2)
                     }
 
                     // Botón sutil para pasar a otra cita
@@ -219,7 +245,7 @@ Scope {
                             text: "󰑐"
                             font.family: Root.Theme.iconFont
                             font.pixelSize: 14
-                            color: nextHover.hovered ? Root.Theme.primary : Root.Theme.textSecondary
+                            color: nextHover.hovered ? dailySpark.gadgetColor : Root.Theme.textSecondary
                         }
 
                         HoverHandler { id: nextHover }

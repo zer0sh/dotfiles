@@ -22,6 +22,8 @@ Scope {
     property bool panelVisible: Root.GadgetsManager.isEnabled("weather")
     property int posX: Root.GadgetsManager.getPosition("weather", 1420, 520).x
     property int posY: Root.GadgetsManager.getPosition("weather", 1420, 520).y
+    property int colorIndex: Root.GadgetsManager.getColorIndex("weather")
+    readonly property color gadgetColor: Root.Theme.getGadgetColor(colorIndex)
 
     Connections {
         target: Root.GadgetsManager
@@ -30,6 +32,7 @@ Scope {
             var pos = Root.GadgetsManager.getPosition("weather", 1420, 520);
             weatherGadget.posX = pos.x;
             weatherGadget.posY = pos.y;
+            weatherGadget.colorIndex = Root.GadgetsManager.getColorIndex("weather");
         }
     }
 
@@ -162,8 +165,30 @@ Scope {
                 }
             }
 
+            // Botón sutil de actualizar color al pasar el cursor
+            Text {
+                id: colorBtn
+                anchors.verticalCenter: closeBtn.verticalCenter
+                anchors.right: closeBtn.left
+                anchors.rightMargin: 10
+                z: 100
+                text: "󰑐"
+                font.family: Root.Theme.iconFont
+                font.pixelSize: 14
+                color: colorHover.hovered ? weatherGadget.gadgetColor : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
+                opacity: dragArea.containsMouse ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                HoverHandler { id: colorHover }
+                TapHandler {
+                    enabled: dragArea.containsMouse
+                    onTapped: Root.GadgetsManager.cycleColor("weather", Root.Theme.gadgetPalette.length)
+                }
+            }
+
             // Botón sutil de cierre al pasar el cursor
             Text {
+                id: closeBtn
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: 6
@@ -178,6 +203,7 @@ Scope {
 
                 HoverHandler { id: closeHover }
                 TapHandler {
+                    enabled: dragArea.containsMouse
                     onTapped: Root.GadgetsManager.setEnabled("weather", false)
                 }
             }
@@ -200,7 +226,7 @@ Scope {
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.5
-                        color: Root.Theme.primary
+                        color: weatherGadget.gadgetColor
                     }
 
                     Item { Layout.fillWidth: true }
@@ -210,7 +236,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 11
                         font.weight: Font.Medium
-                        color: Root.Theme.textSecondary
+                        color: weatherGadget.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(weatherGadget.gadgetColor.r, weatherGadget.gadgetColor.g, weatherGadget.gadgetColor.b, 0.75)
                     }
                 }
 
@@ -228,7 +254,7 @@ Scope {
                             text: weatherGadget.icon
                             font.family: Root.Theme.iconFont
                             font.pixelSize: 56
-                            color: Qt.lighter(Root.Theme.primary, 1.2)
+                            color: Qt.lighter(weatherGadget.gadgetColor, 1.2)
                             Layout.alignment: Qt.AlignHCenter
                         }
 
@@ -237,7 +263,7 @@ Scope {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 13
                             font.weight: Font.Medium
-                            color: Root.Theme.textPrimary
+                            color: weatherGadget.colorIndex === 0 ? Root.Theme.textPrimary : weatherGadget.gadgetColor
                             elide: Text.ElideRight
                             Layout.maximumWidth: 140
                             horizontalAlignment: Text.AlignHCenter
@@ -253,10 +279,10 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 74
                         font.weight: Font.Bold
-                        color: Qt.lighter(Root.Theme.primary, 1.25)
+                        color: Qt.lighter(weatherGadget.gadgetColor, 1.25)
                         Layout.alignment: Qt.AlignVCenter
                         style: Text.Sunken
-                        styleColor: Root.Theme.primary
+                        styleColor: weatherGadget.gadgetColor
                     }
                 }
 
@@ -288,7 +314,7 @@ Scope {
                                     font.family: Root.Theme.fontFamily
                                     font.pixelSize: 11
                                     font.weight: Font.Bold
-                                    color: Root.Theme.primary
+                                    color: weatherGadget.gadgetColor
                                     Layout.alignment: Qt.AlignHCenter
                                 }
 
@@ -300,7 +326,7 @@ Scope {
                                         text: modelData.icon
                                         font.family: Root.Theme.iconFont
                                         font.pixelSize: 22
-                                        color: Qt.lighter(Root.Theme.primary, 1.1)
+                                        color: Qt.lighter(weatherGadget.gadgetColor, 1.1)
                                     }
 
                                     Text {
@@ -308,7 +334,7 @@ Scope {
                                         font.family: Root.Theme.fontFamily
                                         font.pixelSize: 14
                                         font.weight: Font.Bold
-                                        color: Root.Theme.textPrimary
+                                        color: weatherGadget.colorIndex === 0 ? Root.Theme.textPrimary : weatherGadget.gadgetColor
                                     }
                                 }
 
@@ -317,7 +343,7 @@ Scope {
                                     font.family: Root.Theme.fontFamily
                                     font.pixelSize: 10
                                     font.weight: Font.Normal
-                                    color: Root.Theme.textSecondary
+                                    color: weatherGadget.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(weatherGadget.gadgetColor.r, weatherGadget.gadgetColor.g, weatherGadget.gadgetColor.b, 0.75)
                                     elide: Text.ElideRight
                                     Layout.maximumWidth: 110
                                     horizontalAlignment: Text.AlignHCenter

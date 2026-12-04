@@ -334,4 +334,36 @@ QtObject {
     // ── Theme metadata access ──────────────────────────────────────
     readonly property string themeName: _t.name
     readonly property var themeKeys: Object.keys(_themes)
+
+    // ── Gadget color palette (strictly from active theme hexes) ────
+    readonly property var gadgetPalette: {
+        var candidates = [
+            primary,
+            textPrimary,
+            connected,
+            error,
+            textSecondary,
+            primaryContainer,
+            panelBg
+        ]
+        var result = []
+        var seen = ({})
+        for (var i = 0; i < candidates.length; i++) {
+            var c = candidates[i]
+            if (!c) continue
+            var hex = ("" + c).toUpperCase()
+            if (!seen[hex]) {
+                seen[hex] = true
+                result.push(c)
+            }
+        }
+        return result.length > 0 ? result : [primary]
+    }
+
+    function getGadgetColor(index) {
+        var pal = gadgetPalette
+        if (!pal || pal.length === 0) return primary
+        var idx = ((index || 0) % pal.length + pal.length) % pal.length
+        return pal[idx]
+    }
 }

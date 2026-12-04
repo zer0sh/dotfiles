@@ -19,6 +19,8 @@ Scope {
     property bool panelVisible: Root.GadgetsManager.isEnabled("hardwarepulse")
     property int posX: Root.GadgetsManager.getPosition("hardwarepulse", 80, 120).x
     property int posY: Root.GadgetsManager.getPosition("hardwarepulse", 80, 120).y
+    property int colorIndex: Root.GadgetsManager.getColorIndex("hardwarepulse")
+    readonly property color gadgetColor: Root.Theme.getGadgetColor(colorIndex)
 
     Connections {
         target: Root.GadgetsManager
@@ -27,6 +29,7 @@ Scope {
             var pos = Root.GadgetsManager.getPosition("hardwarepulse", 80, 120);
             hardwarePulse.posX = pos.x;
             hardwarePulse.posY = pos.y;
+            hardwarePulse.colorIndex = Root.GadgetsManager.getColorIndex("hardwarepulse");
         }
     }
 
@@ -139,8 +142,30 @@ Scope {
                 }
             }
 
+            // Botón sutil de actualizar color al pasar el cursor
+            Text {
+                id: colorBtn
+                anchors.verticalCenter: closeBtn.verticalCenter
+                anchors.right: closeBtn.left
+                anchors.rightMargin: 10
+                z: 100
+                text: "󰑐"
+                font.family: Root.Theme.iconFont
+                font.pixelSize: 14
+                color: colorHover.hovered ? hardwarePulse.gadgetColor : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
+                opacity: dragArea.containsMouse ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                HoverHandler { id: colorHover }
+                TapHandler {
+                    enabled: dragArea.containsMouse
+                    onTapped: Root.GadgetsManager.cycleColor("hardwarepulse", Root.Theme.gadgetPalette.length)
+                }
+            }
+
             // Botón sutil de cierre al pasar el cursor
             Text {
+                id: closeBtn
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: 6
@@ -155,6 +180,7 @@ Scope {
 
                 HoverHandler { id: closeHover }
                 TapHandler {
+                    enabled: dragArea.containsMouse
                     onTapped: Root.GadgetsManager.setEnabled("hardwarepulse", false)
                 }
             }
@@ -173,7 +199,7 @@ Scope {
                         font.pixelSize: 11
                         font.weight: Font.Bold
                         font.letterSpacing: 1.5
-                        color: Root.Theme.primary
+                        color: hardwarePulse.gadgetColor
                     }
                     Item { Layout.fillWidth: true }
                     Text {
@@ -181,7 +207,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 11
                         font.weight: Font.Medium
-                        color: hardwarePulse.cpuTemp >= 80 ? Root.Theme.error : Root.Theme.textSecondary
+                        color: hardwarePulse.cpuTemp >= 80 ? Root.Theme.error : (hardwarePulse.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(hardwarePulse.gadgetColor.r, hardwarePulse.gadgetColor.g, hardwarePulse.gadgetColor.b, 0.75))
                     }
                 }
 
@@ -198,7 +224,7 @@ Scope {
                             text: "󰍛"
                             font.family: Root.Theme.iconFont
                             font.pixelSize: 13
-                            color: Root.Theme.textPrimary
+                            color: hardwarePulse.colorIndex === 0 ? Root.Theme.textPrimary : hardwarePulse.gadgetColor
                             Layout.alignment: Qt.AlignVCenter
                         }
                         Text {
@@ -206,7 +232,7 @@ Scope {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Bold
-                            color: Root.Theme.textPrimary
+                            color: hardwarePulse.colorIndex === 0 ? Root.Theme.textPrimary : hardwarePulse.gadgetColor
                             Layout.alignment: Qt.AlignVCenter
                         }
                         Item { Layout.fillWidth: true }
@@ -215,7 +241,7 @@ Scope {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Bold
-                            color: hardwarePulse.cpuPercent >= 80 ? Root.Theme.error : Qt.lighter(Root.Theme.primary, 1.2)
+                            color: hardwarePulse.cpuPercent >= 80 ? Root.Theme.error : Qt.lighter(hardwarePulse.gadgetColor, 1.2)
                         }
                     }
 
@@ -223,13 +249,13 @@ Scope {
                         Layout.fillWidth: true
                         height: 5
                         radius: 2.5
-                        color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.15)
+                        color: Qt.rgba(hardwarePulse.gadgetColor.r, hardwarePulse.gadgetColor.g, hardwarePulse.gadgetColor.b, 0.15)
 
                         Rectangle {
                             width: Math.max(4, Math.min(parent.width, parent.width * (hardwarePulse.cpuPercent / 100)))
                             height: parent.height
                             radius: 2.5
-                            color: hardwarePulse.cpuPercent >= 80 ? Root.Theme.error : Root.Theme.primary
+                            color: hardwarePulse.cpuPercent >= 80 ? Root.Theme.error : hardwarePulse.gadgetColor
                             Behavior on width { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
                         }
                     }
@@ -248,7 +274,7 @@ Scope {
                             text: "󰘚"
                             font.family: Root.Theme.iconFont
                             font.pixelSize: 13
-                            color: Root.Theme.textPrimary
+                            color: hardwarePulse.colorIndex === 0 ? Root.Theme.textPrimary : hardwarePulse.gadgetColor
                             Layout.alignment: Qt.AlignVCenter
                         }
                         Text {
@@ -256,7 +282,7 @@ Scope {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Bold
-                            color: Root.Theme.textPrimary
+                            color: hardwarePulse.colorIndex === 0 ? Root.Theme.textPrimary : hardwarePulse.gadgetColor
                             Layout.alignment: Qt.AlignVCenter
                         }
                         Item { Layout.fillWidth: true }
@@ -265,7 +291,7 @@ Scope {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Bold
-                            color: Qt.lighter(Root.Theme.primary, 1.15)
+                            color: Qt.lighter(hardwarePulse.gadgetColor, 1.15)
                         }
                     }
 
@@ -273,13 +299,13 @@ Scope {
                         Layout.fillWidth: true
                         height: 5
                         radius: 2.5
-                        color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.15)
+                        color: Qt.rgba(hardwarePulse.gadgetColor.r, hardwarePulse.gadgetColor.g, hardwarePulse.gadgetColor.b, 0.15)
 
                         Rectangle {
                             width: Math.max(4, Math.min(parent.width, parent.width * (hardwarePulse.memPercent / 100)))
                             height: parent.height
                             radius: 2.5
-                            color: hardwarePulse.memPercent >= 85 ? Root.Theme.error : Root.Theme.primary
+                            color: hardwarePulse.memPercent >= 85 ? Root.Theme.error : hardwarePulse.gadgetColor
                             Behavior on width { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
                         }
                     }
@@ -295,7 +321,7 @@ Scope {
                         text: hardwarePulse.batteryStatus === "Charging" ? "󰂄" : "󰁹"
                         font.family: Root.Theme.iconFont
                         font.pixelSize: 13
-                        color: Root.Theme.textPrimary
+                        color: hardwarePulse.colorIndex === 0 ? Root.Theme.textPrimary : hardwarePulse.gadgetColor
                         Layout.alignment: Qt.AlignVCenter
                     }
                     Text {
@@ -303,7 +329,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 12
                         font.weight: Font.Bold
-                        color: Root.Theme.textPrimary
+                        color: hardwarePulse.colorIndex === 0 ? Root.Theme.textPrimary : hardwarePulse.gadgetColor
                         Layout.alignment: Qt.AlignVCenter
                     }
                     Item { Layout.fillWidth: true }
@@ -312,7 +338,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 12
                         font.weight: Font.Bold
-                        color: hardwarePulse.batteryLevel <= 20 && hardwarePulse.batteryStatus !== "Charging" ? Root.Theme.error : Root.Theme.textSecondary
+                        color: hardwarePulse.batteryLevel <= 20 && hardwarePulse.batteryStatus !== "Charging" ? Root.Theme.error : (hardwarePulse.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(hardwarePulse.gadgetColor.r, hardwarePulse.gadgetColor.g, hardwarePulse.gadgetColor.b, 0.75))
                     }
                 }
             }

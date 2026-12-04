@@ -296,7 +296,11 @@ Scope {
     function applyTheme(themeId) {
         if (!themeId || themeId === "") return;
         Root.Theme.currentTheme = themeId;
-        actionExecProc.command = ["/bin/sh", "-c", "printf '%s\\n' '" + themeId + "' > ~/.config/quickshell/current-theme"];
+        actionExecProc.command = [
+            "/bin/sh", "-c",
+            "printf '%s\\n' '" + themeId + "' > ~/.config/quickshell/current-theme && " +
+            "/home/zero/.config/quickshell/scripts/apply-theme.sh '" + themeId + "'"
+        ];
         actionExecProc.running = true;
     }
 
@@ -413,7 +417,7 @@ Scope {
     function launchApp(app) {
         if (!app || !app.exec) return;
         var cmd = app.exec.replace(/%[a-zA-Z]/g, "").trim();
-        actionExecProc.command = ["/bin/sh", "-c", cmd + " >/dev/null 2>&1 &"];
+        actionExecProc.command = ["hyprctl", "dispatch", "exec", cmd];
         actionExecProc.running = true;
         launcher.panelVisible = false;
     }

@@ -18,6 +18,8 @@ Scope {
     property bool panelVisible: Root.GadgetsManager.isEnabled("scratchpad")
     property int posX: Root.GadgetsManager.getPosition("scratchpad", 80, 650).x
     property int posY: Root.GadgetsManager.getPosition("scratchpad", 80, 650).y
+    property int colorIndex: Root.GadgetsManager.getColorIndex("scratchpad")
+    readonly property color gadgetColor: Root.Theme.getGadgetColor(colorIndex)
 
     Connections {
         target: Root.GadgetsManager
@@ -26,6 +28,7 @@ Scope {
             var pos = Root.GadgetsManager.getPosition("scratchpad", 80, 650);
             scratchpad.posX = pos.x;
             scratchpad.posY = pos.y;
+            scratchpad.colorIndex = Root.GadgetsManager.getColorIndex("scratchpad");
         }
     }
 
@@ -174,8 +177,30 @@ Scope {
                 }
             }
 
+            // Botón sutil de actualizar color al pasar el cursor
+            Text {
+                id: colorBtn
+                anchors.verticalCenter: closeBtn.verticalCenter
+                anchors.right: closeBtn.left
+                anchors.rightMargin: 10
+                z: 100
+                text: "󰑐"
+                font.family: Root.Theme.iconFont
+                font.pixelSize: 14
+                color: colorHover.hovered ? scratchpad.gadgetColor : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
+                opacity: dragArea.containsMouse ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                HoverHandler { id: colorHover }
+                TapHandler {
+                    enabled: dragArea.containsMouse
+                    onTapped: Root.GadgetsManager.cycleColor("scratchpad", Root.Theme.gadgetPalette.length)
+                }
+            }
+
             // Botón sutil de cierre al pasar el cursor
             Text {
+                id: closeBtn
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: 6
@@ -190,6 +215,7 @@ Scope {
 
                 HoverHandler { id: closeHover }
                 TapHandler {
+                    enabled: dragArea.containsMouse
                     onTapped: Root.GadgetsManager.setEnabled("scratchpad", false)
                 }
             }
@@ -208,7 +234,7 @@ Scope {
                         font.pixelSize: 11
                         font.weight: Font.Bold
                         font.letterSpacing: 1.5
-                        color: Root.Theme.primary
+                        color: scratchpad.gadgetColor
                     }
                     Item { Layout.fillWidth: true }
                     Text {
@@ -216,7 +242,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 10
                         font.weight: Font.Medium
-                        color: Root.Theme.textSecondary
+                        color: scratchpad.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(scratchpad.gadgetColor.r, scratchpad.gadgetColor.g, scratchpad.gadgetColor.b, 0.75)
                     }
                 }
 
@@ -242,7 +268,7 @@ Scope {
                                     text: modelData.done ? "󰄵" : "󰄱"
                                     font.family: Root.Theme.iconFont
                                     font.pixelSize: 15
-                                    color: modelData.done ? Root.Theme.primary : Root.Theme.textSecondary
+                                    color: modelData.done ? scratchpad.gadgetColor : (scratchpad.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(scratchpad.gadgetColor.r, scratchpad.gadgetColor.g, scratchpad.gadgetColor.b, 0.75))
                                 }
 
                                 // Texto
@@ -252,7 +278,7 @@ Scope {
                                     font.family: Root.Theme.fontFamily
                                     font.pixelSize: 12
                                     font.strikeout: modelData.done
-                                    color: modelData.done ? Root.Theme.textSecondary : Root.Theme.textPrimary
+                                    color: modelData.done ? (scratchpad.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(scratchpad.gadgetColor.r, scratchpad.gadgetColor.g, scratchpad.gadgetColor.b, 0.75)) : (scratchpad.colorIndex === 0 ? Root.Theme.textPrimary : scratchpad.gadgetColor)
                                     opacity: modelData.done ? 0.6 : 1.0
                                     elide: Text.ElideRight
                                 }
@@ -300,7 +326,7 @@ Scope {
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 14
                         font.weight: Font.Bold
-                        color: Root.Theme.primary
+                        color: scratchpad.gadgetColor
                     }
 
                     TextInput {
@@ -308,7 +334,7 @@ Scope {
                         Layout.fillWidth: true
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: 12
-                        color: Root.Theme.textPrimary
+                        color: scratchpad.colorIndex === 0 ? Root.Theme.textPrimary : scratchpad.gadgetColor
                         selectByMouse: true
                         clip: true
 
@@ -318,7 +344,7 @@ Scope {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 12
                             font.italic: true
-                            color: Root.Theme.textSecondary
+                            color: scratchpad.colorIndex === 0 ? Root.Theme.textSecondary : Qt.rgba(scratchpad.gadgetColor.r, scratchpad.gadgetColor.g, scratchpad.gadgetColor.b, 0.75)
                             opacity: 0.5
                             visible: !newNoteInput.text && !newNoteInput.activeFocus
                         }
