@@ -19,6 +19,7 @@ Scope {
     property string currentPage: "main"
 
     property string wifiStatus: ""
+    property string btDeviceName: ""
     property bool wifiEnabled: true
     property bool btEnabled: true
     property int btConnectedCount: 0
@@ -124,11 +125,18 @@ Scope {
             onStreamFinished: {
                 var lines = text.trim().split("\n");
                 var count = 0;
+                var firstName = "";
                 for (var i = 0; i < lines.length; i++) {
-                    if (lines[i].trim().startsWith("Device"))
+                    var trimmed = lines[i].trim();
+                    if (trimmed.startsWith("Device")) {
                         count++;
+                        if (firstName === "") {
+                            firstName = trimmed.replace(/^Device\s+\S+\s+/, "");
+                        }
+                    }
                 }
                 controlCenter.btConnectedCount = count;
+                controlCenter.btDeviceName = firstName;
             }
         }
     }
@@ -194,6 +202,7 @@ Scope {
     Process {
         id: powerProfileProc
         command: ["powerprofilesctl", "get"]
+        Component.onCompleted: running = true
         stdout: StdioCollector {
             onStreamFinished: {
                 var profile = text.trim()
@@ -243,6 +252,7 @@ Scope {
     Process {
         id: caffeineCheckProc
         command: ["/home/zero/.config/waybar/scripts/caffeine", "check"]
+        Component.onCompleted: running = true
         onExited: (code) => {
             controlCenter.caffeineEnabled = (code === 0)
         }
@@ -251,6 +261,7 @@ Scope {
     Process {
         id: nightLightCheckProc
         command: ["pgrep", "-x", "hyprsunset"]
+        Component.onCompleted: running = true
         onExited: (code) => {
             controlCenter.nightLightEnabled = (code === 0)
         }
@@ -259,6 +270,7 @@ Scope {
     Process {
         id: dndCheckProc
         command: ["/bin/sh", "-c", "test -f ~/.cache/dnd-mode"]
+        Component.onCompleted: running = true
         onExited: (code) => {
             Notifications.NotificationService.dndEnabled = (code === 0)
         }
@@ -702,7 +714,7 @@ Scope {
                     id: floatingCardBg
                     anchors.fill: parent
                     radius: 28
-                    color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.90)
+                    color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.78)
                     border.width: 1.5
                     border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.60)
                 }
@@ -896,7 +908,7 @@ Scope {
                                         Layout.fillWidth: true
                                         active: controlCenter.wifiEnabled
                                         icon: controlCenter.wifiEnabled ? "wifi" : "wifi_off"
-                                        label: "Wi-Fi"
+                                        label: (controlCenter.wifiEnabled && controlCenter.wifiStatus !== "") ? controlCenter.wifiStatus : "Wi-Fi"
                                         hasDetail: true
                                         onClicked: {
                                             wifiToggleProc.running = true
@@ -912,7 +924,7 @@ Scope {
                                         Layout.fillWidth: true
                                         active: controlCenter.btEnabled
                                         icon: controlCenter.btEnabled ? "bluetooth" : "bluetooth_disabled"
-                                        label: "Bluetooth"
+                                        label: (controlCenter.btEnabled && controlCenter.btDeviceName !== "") ? controlCenter.btDeviceName : "Bluetooth"
                                         hasDetail: true
                                         onClicked: {
                                             btToggleProc.running = true
@@ -1070,7 +1082,7 @@ Scope {
 
                                 MusicSection {
                                     Layout.fillWidth: true
-                                    panelVisible: controlCenter.panelVisible
+                                    panelVisible: controlCenter.panelVisible && controlCenter.currentPage === "main"
                                     onOpenAppRequested: controlCenter.panelVisible = false
                                 }
 
@@ -1086,6 +1098,7 @@ Scope {
                     WifiSection {
                         width: pageContainer.width
                         height: pageContainer.height
+                        controlCenterRef: controlCenter
                         x: controlCenter.currentPage === "wifi" ? 0 : pageContainer.width
                         opacity: controlCenter.currentPage === "wifi" ? 1.0 : 0.0
                         visible: opacity > 0.001
@@ -1115,6 +1128,7 @@ Scope {
                     BluetoothSection {
                         width: pageContainer.width
                         height: pageContainer.height
+                        controlCenterRef: controlCenter
                         x: controlCenter.currentPage === "bluetooth" ? 0 : pageContainer.width
                         opacity: controlCenter.currentPage === "bluetooth" ? 1.0 : 0.0
                         visible: opacity > 0.001

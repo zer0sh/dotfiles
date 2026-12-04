@@ -204,6 +204,9 @@ def get_audio_state():
             "type": "input"
         })
 
+    # Place real microphone sources before loopback monitors without jumping order on default changes.
+    sources.sort(key=lambda s: (1 if s.get("isMonitor") else 0, s.get("id", 0)))
+
     # Sink inputs (Application streams)
     apps = []
     for inp in inputs_raw:
@@ -248,6 +251,111 @@ def get_audio_state():
     return state
 
 
+def _node_priority(raw_node):
+    props = raw_node.get("properties", {})
+    try:
+        return int(props.get("priority.session", 0) or 0)
+    except (ValueError, TypeError):
+        return 0
+
+
+def _has_available_port(raw_node):
+    for port in raw_node.get("ports", []):
+        if port.get("availability") == "available":
+            return True
+    return False
+
+
+def _has_any_port(raw_node):
+    return len(raw_node.get("ports", [])) > 0
+
+
+def _ensure_analog_hifi_profiles():
+    try:
+        cards_raw = json.loads(run_cmd(["pactl", "-f", "json", "list", "cards"]) or "[]")
+    except Exception:
+        return
+
+    for c in cards_raw:
+        cname = c.get("name", "")
+        if not cname.startswith("alsa_card."):
+            continue
+        active = c.get("active_profile", "")
+        profiles = c.get("profiles", {}) or {}
+        if not isinstance(profiles, dict):
+            continue
+        # Prefer Speaker/Mic HiFi profile over 'off' or 'pro-audio' on analog codecs
+        preferred = None
+        for candidate in profiles.keys():
+            if "Speaker" in candidate and "HiFi" in candidate:
+                preferred = candidate
+                break
+        if preferred and active in ("off", "pro-audio", ""):
+            run_cmd(["pactl", "set-card-profile", cname, preferred])
+
+
+def restore_system_defaults():
+    # Ensure analog ALSA cards aren't stuck in 'off' before WirePlumber re-evaluates.
+    _ensure_analog_hifi_profiles()
+
+    # Clear forced WirePlumber user defaults so the OS priority router re-evaluates.
+    run_cmd(["wpctl", "clear-default"])
+
+    try:
+        sinks_raw = json.loads(run_cmd(["pactl", "-f", "json", "list", "sinks"]) or "[]")
+    except Exception:
+        sinks_raw = []
+
+    try:
+        sources_raw = json.loads(run_cmd(["pactl", "-f", "json", "list", "sources"]) or "[]")
+    except Exception:
+        sources_raw = []
+
+    def_sink = get_default_sink()
+    real_sinks = [s for s in sinks_raw if s.get("name", "") != "auto_null"]
+    def_sink_raw = next((s for s in real_sinks if s.get("name") == def_sink), None)
+
+    # Guard against unported GPU pro-audio HDMI nodes hijacking default speaker output.
+    def _sink_score(s):
+        name = s.get("name", "")
+        is_pro_hdmi = ("pro-output" in name and not _has_any_port(s))
+        is_bluez = "bluez_output" in name
+        is_usb = "usb" in name.lower()
+        is_speaker_or_hp = ("Speaker" in name or "Headphones" in name or "analog" in name)
+        return (
+            1 if _has_available_port(s) else 0,
+            0 if is_pro_hdmi else 1,
+            1 if (is_bluez or is_usb or is_speaker_or_hp) else 0,
+            _node_priority(s),
+        )
+
+    if real_sinks:
+        needs_sink_fix = (
+            def_sink_raw is None
+            or ("pro-output" in def_sink and not _has_any_port(def_sink_raw))
+        )
+        if needs_sink_fix:
+            best_sink = max(real_sinks, key=_sink_score)
+            if best_sink.get("name"):
+                run_cmd(["pactl", "set-default-sink", best_sink["name"]])
+
+    def_source = get_default_source()
+    real_mics = [
+        src for src in sources_raw
+        if not src.get("name", "").endswith(".monitor")
+        and src.get("properties", {}).get("device.class", "") != "monitor"
+    ]
+    if real_mics and (not def_source or def_source.endswith(".monitor")):
+        best_mic = max(
+            real_mics,
+            key=lambda s: (1 if _has_available_port(s) else 0, _node_priority(s)),
+        )
+        if best_mic.get("name"):
+            run_cmd(["pactl", "set-default-source", best_mic["name"]])
+
+    return get_audio_state()
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] == "status":
         state = get_audio_state()
@@ -255,6 +363,11 @@ def main():
         return
 
     cmd = sys.argv[1]
+
+    if cmd == "restore-default":
+        state = restore_system_defaults()
+        print(json.dumps({"ok": True, "action": "restore-default", "state": state}))
+        return
 
     if cmd == "set-sink" and len(sys.argv) >= 3:
         target = sys.argv[2]

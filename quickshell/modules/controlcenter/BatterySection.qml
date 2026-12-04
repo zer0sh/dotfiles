@@ -26,7 +26,9 @@ Item {
     property string threshold: ""
     property real healthPercent: 100.0
     property int timeRemainingMin: 0
+    property var connectedDevices: []
     property bool isLoaded: false
+    property bool refreshing: false
     property string currentProfile: (controlCenterRef && controlCenterRef.powerProfile) ? controlCenterRef.powerProfile : "balanced"
 
     Connections {
@@ -92,11 +94,16 @@ Item {
                     batteryPanel.threshold = data.threshold || "";
                     batteryPanel.healthPercent = data.health_percent || 100.0;
                     batteryPanel.timeRemainingMin = data.time_remaining_min || 0;
+                    batteryPanel.connectedDevices = Array.isArray(data.connected_devices) ? data.connected_devices : [];
                     batteryPanel.isLoaded = true;
                 } catch (e) {
                     console.log("Battery parse error:", e);
                 }
+                batteryPanel.refreshing = false;
             }
+        }
+        onExited: (code, status) => {
+            batteryPanel.refreshing = false;
         }
     }
 
@@ -123,9 +130,17 @@ Item {
     }
 
     function refresh() {
+        refreshing = true;
         if (!batteryProc.running) batteryProc.running = true;
         if (!getProfileProc.running) getProfileProc.running = true;
         Settings.LockService.refresh();
+    }
+
+    function deviceBatteryColor(pct, state) {
+        if (state === "charging") return Root.Theme.connected;
+        if (pct <= 20) return Root.Theme.error;
+        if (pct <= 40) return Root.Theme.warning || Root.Theme.primary;
+        return Root.Theme.primary;
     }
 
     function batteryStateColor() {
@@ -172,20 +187,22 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 20
-        spacing: 16
+        spacing: 12
 
         // Header: Back button + Title + Refresh
         RowLayout {
             Layout.fillWidth: true
-            spacing: 14
+            spacing: 10
 
             Rectangle {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
                 radius: 20
-                color: backMA.containsMouse ? Qt.rgba(255, 255, 255, 0.14) : Qt.rgba(255, 255, 255, 0.08)
+                color: backMA.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.08)
                 border.width: 1
                 border.color: Qt.rgba(255, 255, 255, 0.12)
+                Behavior on color { ColorAnimation { duration: 100 } }
 
                 Text {
                     anchors.centerIn: parent
@@ -207,6 +224,8 @@ Item {
             ColumnLayout {
                 spacing: 1
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
+                Layout.alignment: Qt.AlignVCenter
 
                 Text {
                     text: "Energy & Performance"
@@ -214,31 +233,45 @@ Item {
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
                     color: Root.Theme.textPrimary
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
 
                 Text {
-                    text: "Hardware energy, health and power metrics"
+                    text: "Hardware energy, health and connected peripherals"
                     font.family: Root.Theme.fontFamily
                     font.pixelSize: 12
                     color: Root.Theme.textSecondary
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
             }
 
             Rectangle {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
                 radius: 20
-                color: refreshMA.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.08)
+                color: refreshMA.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06)
                 border.width: 1
-                border.color: Qt.rgba(255, 255, 255, 0.12)
+                border.color: Qt.rgba(255, 255, 255, 0.10)
                 Behavior on color { ColorAnimation { duration: 100 } }
 
                 Text {
+                    id: refreshIcon
                     anchors.centerIn: parent
                     text: "refresh"
                     font.family: Root.Theme.iconFont
                     font.pixelSize: 20
                     color: Root.Theme.textSecondary
+
+                    RotationAnimation on rotation {
+                        from: 0
+                        to: 360
+                        duration: 800
+                        loops: Animation.Infinite
+                        running: batteryPanel.refreshing
+                    }
                 }
 
                 MouseArea {
@@ -255,12 +288,14 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: 280
-            spacing: 16
+            Layout.preferredHeight: 192
+            spacing: 14
 
             // Hero Card
             Rectangle {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 320
+                Layout.preferredWidth: 460
                 Layout.fillHeight: true
                 radius: 24
                 color: Qt.rgba(255, 255, 255, 0.08)
@@ -270,14 +305,14 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 20
-                    spacing: 20
+                    anchors.margins: 18
+                    spacing: 18
 
                     // Circular battery badge
                     Rectangle {
-                        Layout.preferredWidth: 116
-                        Layout.preferredHeight: 116
-                        radius: 58
+                        Layout.preferredWidth: 112
+                        Layout.preferredHeight: 112
+                        radius: 56
                         Layout.alignment: Qt.AlignVCenter
                         color: Qt.rgba(0, 0, 0, 0.25)
                         border.width: 3
@@ -290,7 +325,7 @@ Item {
                             Text {
                                 text: batteryPanel.batteryIcon()
                                 font.family: Root.Theme.iconFont
-                                font.pixelSize: 36
+                                font.pixelSize: 34
                                 color: batteryPanel.batteryStateColor()
                                 Layout.alignment: Qt.AlignHCenter
                             }
@@ -298,7 +333,7 @@ Item {
                             Text {
                                 text: batteryPanel.capacity + "%"
                                 font.family: Root.Theme.fontFamily
-                                font.pixelSize: 24
+                                font.pixelSize: 23
                                 font.weight: Font.Bold
                                 color: Root.Theme.textPrimary
                                 Layout.alignment: Qt.AlignHCenter
@@ -311,11 +346,12 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignVCenter
-                        spacing: 8
+                        spacing: 7
 
                         Item { Layout.fillHeight: true }
 
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: 8
                             Text {
                                 text: batteryPanel.statusText()
@@ -323,6 +359,7 @@ Item {
                                 font.pixelSize: 20
                                 font.weight: Font.DemiBold
                                 color: Root.Theme.textPrimary
+                                elide: Text.ElideRight
                             }
 
                             Rectangle {
@@ -358,13 +395,15 @@ Item {
                             font.pixelSize: 13
                             font.weight: Font.Medium
                             color: Root.Theme.primary
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
                         }
 
                         // Progress bar
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 10
-                            radius: 5
+                            Layout.preferredHeight: 8
+                            radius: 4
                             color: Qt.rgba(255, 255, 255, 0.12)
 
                             Rectangle {
@@ -372,7 +411,7 @@ Item {
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
                                 width: Math.max(0, parent.width * (batteryPanel.capacity / 100.0))
-                                radius: 5
+                                radius: 4
                                 color: batteryPanel.batteryStateColor()
                                 Behavior on width { NumberAnimation { duration: 300 } }
                             }
@@ -383,6 +422,8 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: 12
                             color: Root.Theme.textSecondary
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
                         }
 
                         Item { Layout.fillHeight: true }
@@ -392,9 +433,12 @@ Item {
 
             // Right Column: Power Profile + Screen Lock Timeout (Split in Half)
             ColumnLayout {
-                Layout.preferredWidth: 330
+                Layout.fillWidth: false
+                Layout.preferredWidth: 340
+                Layout.minimumWidth: 340
+                Layout.maximumWidth: 340
                 Layout.fillHeight: true
-                spacing: 12
+                spacing: 10
 
                 // Power Profile Card
                 Rectangle {
@@ -800,9 +844,8 @@ Item {
         // Hardware Metrics Grid (4 Cards: Health, Power Draw, Cycles, Protection)
         RowLayout {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredHeight: 180
-            spacing: 14
+            Layout.preferredHeight: 104
+            spacing: 12
 
             // Card 1: Battery Health
             Rectangle {
@@ -816,7 +859,7 @@ Item {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 18
+                    anchors.margins: 14
                     spacing: 0
 
                     RowLayout {
@@ -842,12 +885,12 @@ Item {
                     Text {
                         text: batteryPanel.healthPercent + "%"
                         font.family: Root.Theme.fontFamily
-                        font.pixelSize: 24
+                        font.pixelSize: 22
                         font.weight: Font.Bold
                         color: Root.Theme.textPrimary
                     }
 
-                    Item { Layout.preferredHeight: 6 }
+                    Item { Layout.preferredHeight: 4 }
 
                     Text {
                         text: batteryPanel.energyFullWh + " / " + batteryPanel.energyDesignWh + " Wh"
@@ -872,7 +915,7 @@ Item {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 18
+                    anchors.margins: 14
                     spacing: 0
 
                     RowLayout {
@@ -898,12 +941,12 @@ Item {
                     Text {
                         text: batteryPanel.powerW + " W"
                         font.family: Root.Theme.fontFamily
-                        font.pixelSize: 24
+                        font.pixelSize: 22
                         font.weight: Font.Bold
                         color: Root.Theme.textPrimary
                     }
 
-                    Item { Layout.preferredHeight: 6 }
+                    Item { Layout.preferredHeight: 4 }
 
                     Text {
                         text: batteryPanel.voltageV + " V • " + (batteryPanel.status === "Charging" ? "Charging" : (batteryPanel.acOnline ? "AC" : "Discharge"))
@@ -928,7 +971,7 @@ Item {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 18
+                    anchors.margins: 14
                     spacing: 0
 
                     RowLayout {
@@ -954,12 +997,12 @@ Item {
                     Text {
                         text: batteryPanel.cycles + " cycles"
                         font.family: Root.Theme.fontFamily
-                        font.pixelSize: 24
+                        font.pixelSize: 22
                         font.weight: Font.Bold
                         color: Root.Theme.textPrimary
                     }
 
-                    Item { Layout.preferredHeight: 6 }
+                    Item { Layout.preferredHeight: 4 }
 
                     Text {
                         text: batteryPanel.technology + " • Normal"
@@ -984,7 +1027,7 @@ Item {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 18
+                    anchors.margins: 14
                     spacing: 0
 
                     RowLayout {
@@ -1010,12 +1053,12 @@ Item {
                     Text {
                         text: batteryPanel.threshold !== "" ? ("Limit " + batteryPanel.threshold + "%") : "100% Standard"
                         font.family: Root.Theme.fontFamily
-                        font.pixelSize: 24
+                        font.pixelSize: 22
                         font.weight: Font.Bold
                         color: Root.Theme.textPrimary
                     }
 
-                    Item { Layout.preferredHeight: 6 }
+                    Item { Layout.preferredHeight: 4 }
 
                     Text {
                         text: "Conservation mode"
@@ -1024,6 +1067,224 @@ Item {
                         color: Root.Theme.connected
                         elide: Text.ElideRight
                         Layout.fillWidth: true
+                    }
+                }
+            }
+        }
+
+        // Bottom Row: Connected Devices Battery Strip (Universal UPower / Kernel HID / BlueZ)
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 138
+            radius: 20
+            color: Qt.rgba(255, 255, 255, 0.08)
+            border.width: 1
+            border.color: Qt.rgba(255, 255, 255, 0.14)
+            clip: true
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                anchors.topMargin: 12
+                anchors.bottomMargin: 12
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        text: "devices_other"
+                        font.family: Root.Theme.iconFont
+                        font.pixelSize: 17
+                        color: Root.Theme.primary
+                    }
+
+                    Text {
+                        text: "Connected Devices"
+                        font.family: Root.Theme.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        color: Root.Theme.textPrimary
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Rectangle {
+                        height: 22
+                        implicitWidth: devCountText.implicitWidth + 16
+                        radius: 11
+                        color: batteryPanel.connectedDevices.length > 0
+                            ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.20)
+                            : Qt.rgba(255, 255, 255, 0.06)
+                        border.width: 1
+                        border.color: batteryPanel.connectedDevices.length > 0
+                            ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.45)
+                            : Qt.rgba(255, 255, 255, 0.10)
+
+                        Text {
+                            id: devCountText
+                            anchors.centerIn: parent
+                            text: batteryPanel.connectedDevices.length > 0
+                                ? (batteryPanel.connectedDevices.length + " detected")
+                                : "UPower • HID • BlueZ"
+                            font.family: Root.Theme.fontFamily
+                            font.pixelSize: 10
+                            font.weight: Font.Medium
+                            color: batteryPanel.connectedDevices.length > 0 ? Root.Theme.primary : Root.Theme.textSecondary
+                        }
+                    }
+                }
+
+                // Device list when peripherals report battery
+                ListView {
+                    visible: batteryPanel.connectedDevices.length > 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    orientation: ListView.Horizontal
+                    spacing: 10
+                    clip: true
+                    model: batteryPanel.connectedDevices
+
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: 272
+                        height: ListView.view.height
+                        radius: 16
+                        color: Qt.rgba(255, 255, 255, 0.05)
+                        border.width: 1
+                        border.color: Qt.rgba(255, 255, 255, 0.10)
+
+                        readonly property color batColor: batteryPanel.deviceBatteryColor(modelData.percentage, modelData.state)
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            anchors.topMargin: 12
+                            anchors.bottomMargin: 12
+                            spacing: 12
+
+                            Rectangle {
+                                Layout.preferredWidth: 38
+                                Layout.preferredHeight: 38
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: 19
+                                color: Qt.rgba(batColor.r, batColor.g, batColor.b, 0.18)
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData.icon || "devices_other"
+                                    font.family: Root.Theme.iconFont
+                                    font.pixelSize: 20
+                                    color: batColor
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                spacing: 5
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Text {
+                                        text: modelData.name || "Device"
+                                        font.family: Root.Theme.fontFamily
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                        color: Root.Theme.textPrimary
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+
+                                    Text {
+                                        text: modelData.percentage + "%"
+                                        font.family: Root.Theme.fontFamily
+                                        font.pixelSize: 12
+                                        font.weight: Font.Bold
+                                        color: batColor
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: 6
+                                    radius: 3
+                                    color: Root.Theme.sliderTrack
+
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.top: parent.top
+                                        anchors.bottom: parent.bottom
+                                        width: Math.max(0, Math.min(parent.width, parent.width * (modelData.percentage / 100.0)))
+                                        radius: parent.radius
+                                        color: batColor
+                                    }
+                                }
+
+                                Text {
+                                    text: (modelData.state === "charging" ? "Charging • " : "") + (modelData.source || "UPower")
+                                    font.family: Root.Theme.fontFamily
+                                    font.pixelSize: 10
+                                    color: Root.Theme.textSecondary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Clean empty state when no external battery peripherals are currently connected
+                RowLayout {
+                    visible: batteryPanel.connectedDevices.length === 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 17
+                        color: Qt.rgba(255, 255, 255, 0.06)
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "bluetooth_searching"
+                            font.family: Root.Theme.iconFont
+                            font.pixelSize: 18
+                            color: Root.Theme.textSecondary
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 1
+
+                        Text {
+                            text: "No battery-powered peripherals connected"
+                            font.family: Root.Theme.fontFamily
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            color: Root.Theme.textPrimary
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: "Automatically monitors Bluetooth headphones, mice, keyboards, controllers and USB HID devices"
+                            font.family: Root.Theme.fontFamily
+                            font.pixelSize: 11
+                            color: Root.Theme.textSecondary
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
                     }
                 }
             }

@@ -10,6 +10,9 @@ Item {
 
     signal back()
 
+    property var controlCenterRef: null
+    readonly property bool isActuallyVisible: (controlCenterRef ? (controlCenterRef.panelVisible && controlCenterRef.currentPage === "wifi") : visible)
+
     property bool wifiEnabled: true
     property bool scanning: false
     property string errorMessage: ""
@@ -46,7 +49,7 @@ Item {
         to: 360
         duration: 90000
         loops: Animation.Infinite
-        running: wifiPanel.visible && wifiPanel.wifiEnabled && !wifiPanel.animationPaused
+        running: wifiPanel.isActuallyVisible && wifiPanel.wifiEnabled && !wifiPanel.animationPaused
     }
 
     // ── Instant Cache & Process Execution ────────────────────────
@@ -231,8 +234,8 @@ Item {
 
     Timer {
         id: telemetryTimer
-        interval: 3500
-        running: wifiPanel.visible && wifiPanel.wifiEnabled && (wifiPanel.connectedSsid !== "" || wifiPanel.showHud)
+        interval: 4000
+        running: wifiPanel.isActuallyVisible && wifiPanel.wifiEnabled && (wifiPanel.connectedSsid !== "" || wifiPanel.showHud)
         repeat: true
         onTriggered: {
             if (!metricsProc.running) metricsProc.running = true;
@@ -241,11 +244,21 @@ Item {
 
     Timer {
         id: refreshTimer
-        interval: 14000
-        running: wifiPanel.visible && wifiPanel.wifiEnabled
+        interval: 15000
+        running: wifiPanel.isActuallyVisible && wifiPanel.wifiEnabled
         repeat: true
         onTriggered: {
             if (!wifiPanel.scanning) listNetworksProc.running = true;
+        }
+    }
+
+    onIsActuallyVisibleChanged: {
+        if (isActuallyVisible) {
+            radioStatusProc.running = true;
+            if (wifiPanel.wifiEnabled) {
+                metricsProc.running = true;
+                listNetworksProc.running = true;
+            }
         }
     }
 
@@ -391,12 +404,13 @@ Item {
         // ── Top Header Row (flat, matching Control Center & Battery) ──
         RowLayout {
             Layout.fillWidth: true
-            spacing: 14
+            spacing: 10
 
             // Back button
             Rectangle {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
                 radius: 20
                 color: backArea.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.08)
                 border.width: 1
@@ -424,6 +438,8 @@ Item {
             ColumnLayout {
                 spacing: 1
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
+                Layout.alignment: Qt.AlignVCenter
 
                 Text {
                     text: "Wi-Fi Radar"
@@ -431,6 +447,8 @@ Item {
                     font.family: Root.Theme.fontFamily
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
 
                 Text {
@@ -440,18 +458,21 @@ Item {
                     color: wifiPanel.connectedSsid !== "" ? Root.Theme.primary : Root.Theme.textSecondary
                     font.family: Root.Theme.fontFamily
                     font.pixelSize: 13
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
             }
 
             // Telemetry HUD Toggle
             Rectangle {
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: 19
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
+                radius: 20
                 visible: wifiPanel.wifiEnabled
                 color: wifiPanel.showHud ? Root.Theme.primary : (hudArea.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06))
                 border.width: 1
-                border.color: Qt.rgba(255, 255, 255, 0.10)
+                border.color: wifiPanel.showHud ? Root.Theme.primary : Qt.rgba(255, 255, 255, 0.10)
                 Behavior on color { ColorAnimation { duration: 100 } }
 
                 Text {
@@ -476,9 +497,10 @@ Item {
 
             // Refresh scan button
             Rectangle {
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: 19
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
+                radius: 20
                 visible: wifiPanel.wifiEnabled
                 color: refreshArea.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06)
                 border.width: 1
@@ -522,9 +544,10 @@ Item {
 
             // Pause / Resume Orbit Animation Button
             Rectangle {
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: 19
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
+                radius: 20
                 visible: wifiPanel.wifiEnabled
                 color: pauseBtnMA.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06)
                 border.width: 1
@@ -552,16 +575,20 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 28
+                Layout.alignment: Qt.AlignVCenter
+                Layout.leftMargin: 2
                 radius: 14
                 color: wifiPanel.wifiEnabled ? Root.Theme.primary : Root.Theme.surfaceContainerHigh
+                border.width: 1
+                border.color: wifiPanel.wifiEnabled ? Root.Theme.primary : Qt.rgba(255, 255, 255, 0.14)
 
                 Rectangle {
                     width: 22
                     height: 22
                     radius: 11
-                    y: 3
+                    anchors.verticalCenter: parent.verticalCenter
                     x: wifiPanel.wifiEnabled ? parent.width - width - 3 : 3
-                    color: Root.Theme.textPrimary
+                    color: wifiPanel.wifiEnabled ? Root.Theme.tileActiveText : Root.Theme.textPrimary
                     Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
                 }
 
@@ -606,13 +633,20 @@ Item {
             Layout.fillHeight: true
             clip: true
 
+            readonly property bool hasRightCard: wifiPanel.wifiEnabled && wifiPanel.connectedSsid !== ""
+            readonly property real rightBound: hasRightCard ? Math.max(240, radarStage.width - 278) : radarStage.width
+            readonly property real bottomBound: (wifiPanel.showHud && wifiPanel.wifiEnabled) ? Math.max(120, radarStage.height - 82) : radarStage.height
+            property real radarCenterX: hasRightCard ? Math.max(210, (radarStage.width - 280) / 2) : (radarStage.width / 2)
+            readonly property real radarCenterY: bottomBound / 2
+
+            Behavior on radarCenterX { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+            onRadarCenterXChanged: radarCanvas.requestPaint()
+            onRadarCenterYChanged: radarCanvas.requestPaint()
+
             // Radar background guides: rendered via simple static Shape/Canvas
             Canvas {
                 id: radarCanvas
                 anchors.fill: parent
-
-                property real centerX: (radarStage.width - 280) / 2
-                property real centerY: radarStage.height / 2
 
                 onPaint: {
                     var ctx = getContext("2d");
@@ -623,10 +657,10 @@ Item {
                     ctx.lineWidth = 1;
                     ctx.strokeStyle = Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.10);
 
-                    var rings = [75, 125, 175, 225];
+                    var rings = [72, 114, 156, 198];
                     for (var r = 0; r < rings.length; r++) {
                         ctx.beginPath();
-                        ctx.arc(centerX, centerY, rings[r], 0, 2 * Math.PI);
+                        ctx.arc(radarStage.radarCenterX, radarStage.radarCenterY, rings[r], 0, 2 * Math.PI);
                         ctx.stroke();
                     }
                 }
@@ -637,8 +671,8 @@ Item {
                 model: 2
                 Rectangle {
                     id: pulseWave
-                    x: ((radarStage.width - 280) / 2) - width / 2
-                    y: (radarStage.height / 2) - height / 2
+                    x: radarStage.radarCenterX - width / 2
+                    y: radarStage.radarCenterY - height / 2
                     width: 70
                     height: 70
                     radius: width / 2
@@ -648,7 +682,7 @@ Item {
                     visible: wifiPanel.wifiEnabled
 
                     ParallelAnimation {
-                        running: wifiPanel.visible && wifiPanel.wifiEnabled
+                        running: wifiPanel.isActuallyVisible && wifiPanel.wifiEnabled
                         loops: Animation.Infinite
 
                         NumberAnimation {
@@ -682,12 +716,12 @@ Item {
             // Radar scanning radar line
             Item {
                 id: scanRadarHand
-                x: (radarStage.width - 280) / 2
-                y: radarStage.height / 2
+                x: radarStage.radarCenterX
+                y: radarStage.radarCenterY
                 visible: wifiPanel.scanning && wifiPanel.wifiEnabled
 
                 Rectangle {
-                    width: 225
+                    width: 198
                     height: 2
                     x: 0
                     y: -1
@@ -705,15 +739,15 @@ Item {
                     to: 360
                     duration: 2500
                     loops: Animation.Infinite
-                    running: wifiPanel.scanning && wifiPanel.wifiEnabled
+                    running: wifiPanel.isActuallyVisible && wifiPanel.scanning && wifiPanel.wifiEnabled
                 }
             }
 
             // Subtle integrated loading indicator pill when scanning
             Rectangle {
                 visible: wifiPanel.scanning && wifiPanel.wifiEnabled
-                x: ((radarStage.width - 280) / 2) - width / 2
-                y: (radarStage.height / 2) + 60
+                x: radarStage.radarCenterX - width / 2
+                y: Math.min(radarStage.bottomBound - height - 8, radarStage.radarCenterY + 58)
                 height: 26
                 width: scanRow.implicitWidth + 20
                 radius: 13
@@ -738,6 +772,7 @@ Item {
                             to: 360
                             duration: 1200
                             loops: Animation.Infinite
+                            running: wifiPanel.isActuallyVisible && wifiPanel.scanning && wifiPanel.wifiEnabled
                         }
                     }
 
@@ -763,26 +798,34 @@ Item {
                     required property real orbitRadius
                     required property real baseAngle
 
-                    property real currentRad: (baseAngle + wifiPanel.orbitRotation) * (Math.PI / 180.0)
-                    property real stageCenterX: (radarStage.width - 280) / 2
-                    property real stageCenterY: radarStage.height / 2
+                    readonly property real currentRad: (baseAngle + wifiPanel.orbitRotation) * (Math.PI / 180.0)
+                    readonly property real rawX: radarStage.radarCenterX + orbitRadius * Math.cos(currentRad) - (nodeBody.width / 2)
+                    readonly property real rawY: radarStage.radarCenterY + orbitRadius * Math.sin(currentRad) - (nodeBody.height / 2)
 
-                    x: stageCenterX + orbitRadius * Math.cos(currentRad) - (nodeBody.width / 2)
-                    y: stageCenterY + orbitRadius * Math.sin(currentRad) - (nodeBody.height / 2)
+                    x: Math.max(6, Math.min(radarStage.rightBound - nodeBody.width - 6, rawX))
+                    y: Math.max(6, Math.min(radarStage.bottomBound - nodeBody.height - 6, rawY))
                     z: nodeMA.containsMouse ? 20 : 10
 
                     Rectangle {
                         id: nodeBody
-                        height: 44
-                        radius: 22
-                        width: Math.min(210, Math.max(105, nodeLayout.implicitWidth + 24))
+                        width: Math.min(186, Math.max(108, ssidNameText.implicitWidth + 68))
+                        height: Math.max(42, ssidNameText.implicitHeight + 16)
+                        radius: Math.min(22, height / 2)
                         color: nodeMA.containsMouse
                             ? Root.Theme.surfaceContainerHigh
-                            : Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.9)
+                            : Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.92)
                         border.width: nodeMA.containsMouse ? 1.5 : 1
                         border.color: nodeMA.containsMouse
                             ? Root.Theme.primary
                             : Qt.rgba(Root.Theme.surfaceContainerHigh.r, Root.Theme.surfaceContainerHigh.g, Root.Theme.surfaceContainerHigh.b, 0.6)
+
+                        MouseArea {
+                            id: nodeMA
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: wifiPanel.selectNetwork(ssid, security)
+                        }
 
                         RowLayout {
                             id: nodeLayout
@@ -796,16 +839,22 @@ Item {
                                 font.family: Root.Theme.fontFamily
                                 font.pixelSize: 16
                                 color: Root.Theme.primary
+                                Layout.alignment: Qt.AlignVCenter
                             }
 
                             Text {
-                                text: ssid.length > 25 ? ssid.substring(0, 25) + "..." : ssid
+                                id: ssidNameText
+                                text: ssid
                                 font.family: Root.Theme.fontFamily
-                                font.pixelSize: Root.Theme.fontSizeSmall
+                                font.pixelSize: Root.Theme.fontSizeXS
                                 font.weight: Font.Medium
                                 color: Root.Theme.textPrimary
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
                                 elide: Text.ElideRight
+                                lineHeight: 1.05
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
                             }
 
                             Text {
@@ -814,15 +863,8 @@ Item {
                                 font.family: Root.Theme.fontFamily
                                 font.pixelSize: 12
                                 color: Root.Theme.textSecondary
+                                Layout.alignment: Qt.AlignVCenter
                             }
-                        }
-
-                        MouseArea {
-                            id: nodeMA
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: wifiPanel.selectNetwork(ssid, security)
                         }
                     }
                 }
@@ -831,8 +873,8 @@ Item {
             // ── Central Localhost Host Node ───────────────────────
             Item {
                 id: localhostNode
-                x: ((radarStage.width - 280) / 2) - width / 2
-                y: (radarStage.height / 2) - height / 2
+                x: radarStage.radarCenterX - width / 2
+                y: radarStage.radarCenterY - height / 2
                 width: 90
                 height: 90
                 z: 30
@@ -896,38 +938,43 @@ Item {
                 id: connectedCard
                 visible: wifiPanel.wifiEnabled && wifiPanel.connectedSsid !== ""
                 anchors.right: parent.right
-                anchors.rightMargin: 24 // Increased right margin
+                anchors.rightMargin: 0
                 anchors.verticalCenter: parent.verticalCenter
-                width: 245
-                implicitHeight: cardContent.implicitHeight + 24
+                anchors.verticalCenterOffset: wifiPanel.showHud ? -42 : 0
+                width: 268
+                implicitHeight: cardContent.implicitHeight + 28
                 radius: Root.Theme.radiusLarge
-                color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.95)
+                color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.85)
                 border.width: 1.5
-                border.color: Root.Theme.primary
+                border.color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.65)
                 z: 35
+
+                Behavior on anchors.verticalCenterOffset {
+                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                }
 
                 ColumnLayout {
                     id: cardContent
                     anchors.fill: parent
-                    anchors.margins: 14
-                    spacing: 10
+                    anchors.margins: 16
+                    spacing: 12
 
                     // Header row: Badge + Connected label
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: 10
 
                         Rectangle {
-                            width: 28
-                            height: 28
-                            radius: 14
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 17
                             color: Root.Theme.primary
 
                             Text {
                                 anchors.centerIn: parent
                                 text: "󰤨"
                                 font.family: Root.Theme.fontFamily
-                                font.pixelSize: 14
+                                font.pixelSize: 16
                                 color: Root.Theme.tileActiveText
                             }
                         }
@@ -943,6 +990,7 @@ Item {
                                 font.weight: Font.Bold
                                 font.letterSpacing: 1
                                 color: Root.Theme.primary
+                                Layout.fillWidth: true
                             }
 
                             Text {
@@ -964,11 +1012,11 @@ Item {
                         color: Root.Theme.surfaceContainerHigh
                     }
 
-                    // Table details: 2 columns
+                    // Table details: 2 columns filling full card width
                     GridLayout {
                         columns: 2
-                        columnSpacing: 10
-                        rowSpacing: 6
+                        columnSpacing: 12
+                        rowSpacing: 8
                         Layout.fillWidth: true
 
                         // Row 1: Security
@@ -977,6 +1025,7 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: Root.Theme.fontSizeXS
                             color: Root.Theme.textSecondary
+                            Layout.alignment: Qt.AlignLeft
                         }
                         Text {
                             text: wifiPanel.connectedSecurity
@@ -984,7 +1033,8 @@ Item {
                             font.pixelSize: Root.Theme.fontSizeXS
                             font.weight: Font.Medium
                             color: Root.Theme.textPrimary
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
                             elide: Text.ElideRight
                         }
 
@@ -994,6 +1044,7 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: Root.Theme.fontSizeXS
                             color: Root.Theme.textSecondary
+                            Layout.alignment: Qt.AlignLeft
                         }
                         Text {
                             text: wifiPanel.connectedDbm + " (" + wifiPanel.connectedSignal + "%)"
@@ -1001,7 +1052,9 @@ Item {
                             font.pixelSize: Root.Theme.fontSizeXS
                             font.weight: Font.Medium
                             color: Root.Theme.textPrimary
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
                         }
 
                         // Row 3: IP Address
@@ -1010,6 +1063,7 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: Root.Theme.fontSizeXS
                             color: Root.Theme.textSecondary
+                            Layout.alignment: Qt.AlignLeft
                         }
                         Text {
                             text: wifiPanel.connectedIp
@@ -1017,7 +1071,9 @@ Item {
                             font.pixelSize: Root.Theme.fontSizeXS
                             font.weight: Font.Medium
                             color: Root.Theme.textPrimary
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
                         }
 
                         // Row 4: Subnet Range
@@ -1026,6 +1082,7 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: Root.Theme.fontSizeXS
                             color: Root.Theme.textSecondary
+                            Layout.alignment: Qt.AlignLeft
                         }
                         Text {
                             text: wifiPanel.connectedRange
@@ -1033,7 +1090,9 @@ Item {
                             font.pixelSize: Root.Theme.fontSizeXS
                             font.weight: Font.Medium
                             color: Root.Theme.textPrimary
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
                         }
                     }
 
@@ -1050,7 +1109,7 @@ Item {
                         spacing: 8
 
                         RowLayout {
-                            spacing: 3
+                            spacing: 4
                             Text {
                                 text: "󰁝"
                                 font.family: Root.Theme.fontFamily
@@ -1068,7 +1127,7 @@ Item {
                         Item { Layout.fillWidth: true }
 
                         RowLayout {
-                            spacing: 3
+                            spacing: 4
                             Text {
                                 text: "󰁅"
                                 font.family: Root.Theme.fontFamily
@@ -1103,9 +1162,9 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.leftMargin: Root.Theme.paddingNormal
-                anchors.rightMargin: 24
-                anchors.bottomMargin: Root.Theme.paddingNormal
+                anchors.leftMargin: 0
+                anchors.rightMargin: 0
+                anchors.bottomMargin: 0
                 height: 74
                 radius: Root.Theme.radiusSmall
                 color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.95)

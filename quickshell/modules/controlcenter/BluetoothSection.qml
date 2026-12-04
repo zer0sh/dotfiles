@@ -10,6 +10,9 @@ Item {
 
     signal back()
 
+    property var controlCenterRef: null
+    readonly property bool isActuallyVisible: (controlCenterRef ? (controlCenterRef.panelVisible && controlCenterRef.currentPage === "bluetooth") : visible)
+
     property bool enabled: true
     property bool scanning: false
     property string error: ""
@@ -40,7 +43,7 @@ Item {
         to: 360
         duration: 90000
         loops: Animation.Infinite
-        running: bt.visible && bt.enabled && !bt.animationPaused
+        running: bt.isActuallyVisible && bt.enabled && !bt.animationPaused
     }
 
     // ── Processes ────────────────────────────────────────────────
@@ -152,83 +155,41 @@ Item {
         }
     }
 
-    // Discovery scanning for unpaired devices
+    // Discovery scanning for unpaired devices (keeps BlueZ D-Bus session alive for 10s)
     Process {
         id: scanOnProc
-        command: ["bluetoothctl", "scan", "on"]
-        stdout: StdioCollector {}
-    }
-
-    Process {
-        id: scanOffProc
-        command: ["bluetoothctl", "scan", "off"]
+        command: ["bluetoothctl", "--timeout", "10", "scan", "on"]
         stdout: StdioCollector {}
         onExited: (code, status) => {
-            allDevicesProc.running = true;
-        }
-    }
-
-    Process {
-        id: allDevicesProc
-        command: ["bluetoothctl", "devices"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                bt.parseUnpairedDevices(text);
+            bt.discoveryScanning = false;
+            if (bt.isActuallyVisible && bt.enabled) {
+                btMetricsProc.running = true;
             }
         }
     }
 
     Process {
         id: pairProc
-        stdout: StdioCollector {}
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var res = JSON.parse(text.trim());
+                    if (res && res.success) {
+                        bt.pairStatus = "Connected!";
+                        bt.error = "";
+                    } else {
+                        bt.pairStatus = "Pair failed";
+                    }
+                } catch (e) {}
+            }
+        }
         onExited: (code, status) => {
-            if (code !== 0) {
+            if (code !== 0 && bt.pairStatus === "Pairing & connecting...") {
                 bt.pairStatus = "Pair failed";
-                bt.pairingMAC = "";
-                pairStatusTimer.running = true;
-            } else {
-                trustProc.command = ["bluetoothctl", "trust", bt.pairingMAC];
-                trustProc.running = true;
             }
-        }
-    }
-
-    Process {
-        id: trustProc
-        stdout: StdioCollector {}
-        onExited: (code, status) => {
-            if (code !== 0) {
-                bt.pairStatus = "Trust failed";
-                bt.pairingMAC = "";
-                pairStatusTimer.running = true;
-            } else {
-                bt.pairStatus = "Connecting...";
-                pairConnProc.command = ["bluetoothctl", "connect", bt.pairingMAC];
-                pairConnProc.running = true;
-            }
-        }
-    }
-
-    Process {
-        id: pairConnProc
-        stdout: StdioCollector {}
-        onExited: (code, status) => {
-            bt.pairStatus = code !== 0 ? "Paired (connect failed)" : "Paired successfully";
             bt.pairingMAC = "";
-            btMetricsProc.running = true;
+            if (bt.isActuallyVisible) btMetricsProc.running = true;
             pairStatusTimer.running = true;
-        }
-    }
-
-    Timer {
-        id: scanTimer
-        interval: 6000
-        running: false
-        repeat: false
-        onTriggered: {
-            scanOnProc.running = false;
-            scanOffProc.running = true;
-            bt.discoveryScanning = false;
         }
     }
 
@@ -240,13 +201,30 @@ Item {
         onTriggered: bt.pairStatus = ""
     }
 
+    // Active discovery refresh only while user is viewing Bluetooth AND scanning (no background polling)
     Timer {
         id: btPollingTimer
-        interval: 4000
-        running: bt.visible && bt.enabled
+        interval: 1500
+        running: bt.isActuallyVisible && bt.enabled && bt.discoveryScanning
         repeat: true
         onTriggered: {
             if (!btMetricsProc.running) btMetricsProc.running = true;
+        }
+    }
+
+    onIsActuallyVisibleChanged: {
+        if (isActuallyVisible) {
+            readBtCacheProc.running = true;
+            powerCheckProc.running = true;
+            btMetricsProc.running = true;
+            if (bt.enabled && !bt.discoveryScanning) {
+                bt.startDiscovery();
+            }
+        } else {
+            if (scanOnProc.running) {
+                scanOnProc.running = false;
+            }
+            bt.discoveryScanning = false;
         }
     }
 
@@ -278,8 +256,8 @@ Item {
             bt.connectedIconType = "device";
         }
 
-        if (d.devices && d.devices.length > 0) {
-            // Keep non-connected devices in orbital radar
+        if (d.devices) {
+            // Keep non-connected paired devices in orbital radar
             var list = [];
             for (var i = 0; i < d.devices.length; i++) {
                 var dev = d.devices[i];
@@ -287,41 +265,61 @@ Item {
             }
 
             var count = Math.min(list.length, 12);
-            pairedModel.clear();
-            for (var j = 0; j < count; j++) {
-                var item = list[j];
-                var baseR = 140 + (j % 3) * 35; // Distributed across radii
-                var baseA = (360.0 / count) * j;
-                pairedModel.append({
-                    mac: item.mac,
-                    name: item.name,
-                    icon_type: item.icon_type || "device",
-                    battery: item.battery !== null && item.battery !== undefined ? item.battery : -1,
-                    orbitRadius: baseR,
-                    baseAngle: baseA
-                });
+            var changed = (pairedModel.count !== count);
+            if (!changed) {
+                for (var k = 0; k < count; k++) {
+                    var prev = pairedModel.get(k);
+                    var next = list[k];
+                    var nextBat = (next.battery !== null && next.battery !== undefined) ? next.battery : -1;
+                    if (prev.mac !== next.mac || prev.name !== next.name || prev.icon_type !== (next.icon_type || "device") || prev.battery !== nextBat) {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (changed) {
+                pairedModel.clear();
+                for (var j = 0; j < count; j++) {
+                    var item = list[j];
+                    var baseR = 144 + (j % 3) * 28; // Distributed across rings inside radar bounds
+                    var baseA = (360.0 / count) * j - 90;
+                    pairedModel.append({
+                        mac: item.mac,
+                        name: item.name,
+                        icon_type: item.icon_type || "device",
+                        battery: item.battery !== null && item.battery !== undefined ? item.battery : -1,
+                        orbitRadius: baseR,
+                        baseAngle: baseA
+                    });
+                }
             }
         }
-    }
 
-    function parseUnpairedDevices(allText) {
-        unpairedModel.clear();
-        var pairedMap = {};
-        for (var p = 0; p < pairedModel.count; p++) {
-            pairedMap[pairedModel.get(p).mac] = true;
-        }
-        if (bt.connectedMac !== "") pairedMap[bt.connectedMac] = true;
+        if (d.discovered) {
+            var discCount = Math.min(d.discovered.length, 20);
+            var discChanged = (unpairedModel.count !== discCount);
+            if (!discChanged) {
+                for (var u = 0; u < discCount; u++) {
+                    var prevU = unpairedModel.get(u);
+                    var nextU = d.discovered[u];
+                    if (prevU.mac !== nextU.mac || prevU.name !== nextU.name || prevU.icon_type !== (nextU.icon_type || "device")) {
+                        discChanged = true;
+                        break;
+                    }
+                }
+            }
 
-        var lines = allText.trim().split("\n");
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim();
-            if (line === "") continue;
-            var parts = line.split(" ");
-            if (parts.length >= 3 && parts[0] === "Device") {
-                var mac = parts[1];
-                var name = parts.slice(2).join(" ");
-                if (!pairedMap[mac] && name !== mac.replace(/:/g, "-")) {
-                    unpairedModel.append({ mac: mac, name: name });
+            if (discChanged) {
+                unpairedModel.clear();
+                for (var m = 0; m < discCount; m++) {
+                    var uItem = d.discovered[m];
+                    unpairedModel.append({
+                        mac: uItem.mac,
+                        name: uItem.name,
+                        icon_type: uItem.icon_type || "device",
+                        rssi: uItem.rssi !== null && uItem.rssi !== undefined ? uItem.rssi : -999
+                    });
                 }
             }
         }
@@ -333,19 +331,22 @@ Item {
     }
 
     function startDiscovery() {
-        if (bt.discoveryScanning || !bt.enabled) return;
-        bt.discoveryScanning = true;
+        if (!bt.enabled) return;
         bt.pairStatus = "";
-        unpairedModel.clear();
+        if (bt.discoveryScanning) {
+            btMetricsProc.running = true;
+            return;
+        }
+        bt.discoveryScanning = true;
         scanOnProc.running = true;
-        scanTimer.running = true;
+        btMetricsProc.running = true;
     }
 
     function pairDevice(mac) {
         if (bt.pairingMAC !== "") return;
         bt.pairingMAC = mac;
-        bt.pairStatus = "Pairing...";
-        pairProc.command = ["bluetoothctl", "pair", mac];
+        bt.pairStatus = "Pairing & connecting...";
+        pairProc.command = ["/home/zero/dotfiles/quickshell/scripts/bluetooth-metrics.py", "pair-connect", mac];
         pairProc.running = true;
     }
 
@@ -391,12 +392,13 @@ Item {
         // ── Top Header Row (flat, matching Control Center & Battery) ──
         RowLayout {
             Layout.fillWidth: true
-            spacing: 14
+            spacing: 10
 
             // Back button
             Rectangle {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
                 radius: 20
                 color: backArea.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.08)
                 border.width: 1
@@ -424,6 +426,8 @@ Item {
             ColumnLayout {
                 spacing: 1
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
+                Layout.alignment: Qt.AlignVCenter
 
                 Text {
                     text: "Bluetooth Radar"
@@ -431,6 +435,8 @@ Item {
                     font.family: Root.Theme.fontFamily
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
 
                 Text {
@@ -440,14 +446,17 @@ Item {
                     color: bt.connectedName !== "" ? Root.Theme.primary : Root.Theme.textSecondary
                     font.family: Root.Theme.fontFamily
                     font.pixelSize: 13
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
             }
 
             // Scan / Discovery button
             Rectangle {
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: 19
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
+                radius: 20
                 visible: bt.enabled
                 color: scanArea.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06)
                 border.width: 1
@@ -484,9 +493,10 @@ Item {
 
             // Pause / Resume Orbit Animation Button
             Rectangle {
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: 19
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
+                radius: 20
                 visible: bt.enabled
                 color: pauseBtMA.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06)
                 border.width: 1
@@ -514,16 +524,20 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 28
+                Layout.alignment: Qt.AlignVCenter
+                Layout.leftMargin: 2
                 radius: 14
                 color: bt.enabled ? Root.Theme.primary : Root.Theme.surfaceContainerHigh
+                border.width: 1
+                border.color: bt.enabled ? Root.Theme.primary : Qt.rgba(255, 255, 255, 0.14)
 
                 Rectangle {
                     width: 22
                     height: 22
                     radius: 11
-                    y: 3
+                    anchors.verticalCenter: parent.verticalCenter
                     x: bt.enabled ? parent.width - width - 3 : 3
-                    color: Root.Theme.textPrimary
+                    color: bt.enabled ? Root.Theme.tileActiveText : Root.Theme.textPrimary
                     Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
                 }
 
@@ -568,13 +582,20 @@ Item {
             Layout.fillHeight: true
             clip: true
 
+            readonly property bool hasRightCard: bt.enabled && bt.connectedMac !== ""
+            readonly property real rightBound: hasRightCard ? Math.max(240, radarStage.width - 278) : radarStage.width
+            readonly property real bottomBound: unpairedModel.count > 0 ? Math.max(120, radarStage.height - 68) : radarStage.height
+            property real radarCenterX: hasRightCard ? Math.max(210, (radarStage.width - 280) / 2) : (radarStage.width / 2)
+            readonly property real radarCenterY: bottomBound / 2
+
+            Behavior on radarCenterX { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+            onRadarCenterXChanged: radarCanvas.requestPaint()
+            onRadarCenterYChanged: radarCanvas.requestPaint()
+
             // Radar background guides (static lightweight canvas)
             Canvas {
                 id: radarCanvas
                 anchors.fill: parent
-
-                property real centerX: (radarStage.width - 280) / 2
-                property real centerY: radarStage.height / 2
 
                 onPaint: {
                     var ctx = getContext("2d");
@@ -582,12 +603,12 @@ Item {
                     if (!bt.enabled) return;
 
                     ctx.lineWidth = 1;
-                    ctx.strokeStyle = Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.10);
+                    ctx.strokeStyle = Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.08);
 
-                    var rings = [80, 130, 180, 230];
+                    var rings = [72, 120, 168, 216];
                     for (var r = 0; r < rings.length; r++) {
                         ctx.beginPath();
-                        ctx.arc(centerX, centerY, rings[r], 0, 2 * Math.PI);
+                        ctx.arc(radarStage.radarCenterX, radarStage.radarCenterY, rings[r], 0, 2 * Math.PI);
                         ctx.stroke();
                     }
                 }
@@ -598,8 +619,8 @@ Item {
                 model: 2
                 Rectangle {
                     id: pulseWave
-                    x: ((radarStage.width - 280) / 2) - width / 2
-                    y: (radarStage.height / 2) - height / 2
+                    x: radarStage.radarCenterX - width / 2
+                    y: radarStage.radarCenterY - height / 2
                     width: 70
                     height: 70
                     radius: width / 2
@@ -609,14 +630,14 @@ Item {
                     visible: bt.enabled
 
                     ParallelAnimation {
-                        running: bt.visible && bt.enabled
+                        running: bt.isActuallyVisible && bt.enabled
                         loops: Animation.Infinite
 
                         NumberAnimation {
                             target: pulseWave
                             property: "width"
                             from: 70
-                            to: 470
+                            to: 410
                             duration: 3600
                             easing.type: Easing.OutQuad
                         }
@@ -624,7 +645,7 @@ Item {
                             target: pulseWave
                             property: "height"
                             from: 70
-                            to: 470
+                            to: 410
                             duration: 3600
                             easing.type: Easing.OutQuad
                         }
@@ -643,12 +664,12 @@ Item {
             // Radar scanning radar line
             Item {
                 id: scanRadarHand
-                x: (radarStage.width - 280) / 2
-                y: radarStage.height / 2
+                x: radarStage.radarCenterX
+                y: radarStage.radarCenterY
                 visible: bt.discoveryScanning && bt.enabled
 
                 Rectangle {
-                    width: 225
+                    width: 198
                     height: 2
                     x: 0
                     y: -1
@@ -666,18 +687,18 @@ Item {
                     to: 360
                     duration: 2500
                     loops: Animation.Infinite
-                    running: bt.discoveryScanning && bt.enabled
+                    running: bt.isActuallyVisible && bt.discoveryScanning && bt.enabled
                 }
             }
 
             // Subtle discovery indicator pill
             Rectangle {
                 visible: (bt.discoveryScanning || bt.pairStatus !== "") && bt.enabled
-                x: ((radarStage.width - 280) / 2) - width / 2
-                y: (radarStage.height / 2) + 60
-                height: 26
-                width: discRow.implicitWidth + 20
-                radius: 13
+                x: radarStage.radarCenterX - width / 2
+                y: Math.min(radarStage.bottomBound - height - 8, radarStage.radarCenterY + 50)
+                height: 24
+                width: discRow.implicitWidth + 18
+                radius: 12
                 color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.9)
                 border.width: 1
                 border.color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.4)
@@ -699,6 +720,7 @@ Item {
                             to: 360
                             duration: 1200
                             loops: Animation.Infinite
+                            running: bt.isActuallyVisible && (bt.discoveryScanning || bt.pairStatus !== "") && bt.enabled
                         }
                     }
 
@@ -725,57 +747,77 @@ Item {
                     required property real orbitRadius
                     required property real baseAngle
 
-                    property real currentRad: (baseAngle + bt.orbitRotation) * (Math.PI / 180.0)
-                    property real stageCenterX: (radarStage.width - 280) / 2
-                    property real stageCenterY: radarStage.height / 2
+                    readonly property real currentRad: (baseAngle + bt.orbitRotation) * (Math.PI / 180.0)
+                    readonly property real maxAvailX: Math.max(130, Math.min(radarStage.radarCenterX - (nodeBody.width / 2) - 10, radarStage.rightBound - radarStage.radarCenterX - (nodeBody.width / 2) - 10))
+                    readonly property real maxAvailY: Math.max(106, radarStage.bottomBound / 2 - (nodeBody.height / 2) - 8)
+                    readonly property real ringScale: 0.72 + (index % 3) * 0.14
+                    readonly property real radiusX: Math.max(radarStage.hasRightCard ? 128 : 148, maxAvailX * ringScale)
+                    readonly property real radiusY: Math.max(104, maxAvailY * ringScale)
+                    readonly property real rawX: radarStage.radarCenterX + radiusX * Math.cos(currentRad) - (nodeBody.width / 2)
+                    readonly property real rawY: radarStage.radarCenterY + radiusY * Math.sin(currentRad) - (nodeBody.height / 2)
 
-                    x: stageCenterX + orbitRadius * Math.cos(currentRad) - (nodeBody.width / 2)
-                    y: stageCenterY + orbitRadius * Math.sin(currentRad) - (nodeBody.height / 2)
+                    x: Math.max(6, Math.min(radarStage.rightBound - nodeBody.width - 6, rawX))
+                    y: Math.max(6, Math.min(radarStage.bottomBound - nodeBody.height - 6, rawY))
                     z: nodeMA.containsMouse ? 20 : 10
 
                     Rectangle {
                         id: nodeBody
-                        height: 44
-                        radius: 22
-                        width: Math.min(220, Math.max(110, nodeLayout.implicitWidth + 24))
+                        width: Math.min(186, Math.max(114, nodeNameText.implicitWidth + 74))
+                        height: Math.max(42, nodeNameText.implicitHeight + 16)
+                        radius: Math.min(22, height / 2)
                         color: nodeMA.containsMouse
                             ? Root.Theme.surfaceContainerHigh
-                            : Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.9)
+                            : Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.92)
                         border.width: nodeMA.containsMouse ? 1.5 : 1
                         border.color: nodeMA.containsMouse
                             ? Root.Theme.primary
                             : Qt.rgba(Root.Theme.surfaceContainerHigh.r, Root.Theme.surfaceContainerHigh.g, Root.Theme.surfaceContainerHigh.b, 0.6)
 
+                        MouseArea {
+                            id: nodeMA
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: bt.connectDevice(mac)
+                        }
+
                         RowLayout {
                             id: nodeLayout
                             anchors.fill: parent
                             anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: 10
                             spacing: 8
 
                             // Device icon (prominent large font)
                             Text {
                                 text: bt.getDeviceIcon(icon_type)
                                 font.family: Root.Theme.fontFamily
-                                font.pixelSize: 18 // Prominent icon
+                                font.pixelSize: 18
                                 color: Root.Theme.primary
+                                Layout.alignment: Qt.AlignVCenter
                             }
 
-                            // Device Name (max 25 characters)
+                            // Device Name (up to 2 wrapped lines so long names never get cut off)
                             Text {
-                                text: name.length > 25 ? name.substring(0, 25) + "..." : name
+                                id: nodeNameText
+                                text: name
                                 font.family: Root.Theme.fontFamily
-                                font.pixelSize: Root.Theme.fontSizeSmall
+                                font.pixelSize: Root.Theme.fontSizeXS
                                 font.weight: Font.Medium
                                 color: Root.Theme.textPrimary
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
                                 elide: Text.ElideRight
+                                lineHeight: 1.05
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
                             }
 
                             // Edit icon trigger
                             Rectangle {
-                                width: 22
-                                height: 22
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
+                                Layout.alignment: Qt.AlignVCenter
                                 radius: 11
                                 color: iconBtnMA.containsMouse ? Root.Theme.surfaceContainerHigh : "transparent"
 
@@ -798,16 +840,6 @@ Item {
                                 }
                             }
                         }
-
-                        MouseArea {
-                            id: nodeMA
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                bt.connectDevice(mac);
-                            }
-                        }
                     }
                 }
             }
@@ -815,17 +847,17 @@ Item {
             // ── Central Localhost Host Node ───────────────────────
             Item {
                 id: localhostNode
-                x: ((radarStage.width - 280) / 2) - width / 2
-                y: (radarStage.height / 2) - height / 2
-                width: 90
-                height: 90
+                x: radarStage.radarCenterX - width / 2
+                y: radarStage.radarCenterY - height / 2
+                width: 74
+                height: 74
                 z: 30
 
                 // Outer ambient ring
                 Rectangle {
                     anchors.centerIn: parent
-                    width: parent.width + 12
-                    height: parent.height + 12
+                    width: parent.width + 10
+                    height: parent.height + 10
                     radius: width / 2
                     color: "transparent"
                     border.width: 1
@@ -842,12 +874,12 @@ Item {
 
                     ColumnLayout {
                         anchors.centerIn: parent
-                        spacing: 2
+                        spacing: 1
 
                         Text {
                             text: "󰌢" // Laptop
                             font.family: Root.Theme.fontFamily
-                            font.pixelSize: 26
+                            font.pixelSize: 22
                             color: Root.Theme.primary
                             Layout.alignment: Qt.AlignHCenter
                         }
@@ -879,31 +911,36 @@ Item {
                 id: connectedCard
                 visible: bt.enabled && bt.connectedMac !== ""
                 anchors.right: parent.right
-                anchors.rightMargin: 24
+                anchors.rightMargin: 0
                 anchors.verticalCenter: parent.verticalCenter
-                width: 245
-                implicitHeight: cardContent.implicitHeight + 24
+                anchors.verticalCenterOffset: unpairedModel.count > 0 ? -36 : 0
+                width: 268
+                implicitHeight: cardContent.implicitHeight + 28
                 radius: Root.Theme.radiusLarge
-                color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.95)
+                color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.85)
                 border.width: 1.5
-                border.color: Root.Theme.primary
+                border.color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.65)
                 z: 35
+
+                Behavior on anchors.verticalCenterOffset {
+                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                }
 
                 ColumnLayout {
                     id: cardContent
                     anchors.fill: parent
-                    anchors.margins: 14
-                    spacing: 10
+                    anchors.margins: 16
+                    spacing: 12
 
                     // Header row: Badge + Device label
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: 10
 
                         Rectangle {
-                            width: 32
-                            height: 32
-                            radius: 16
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 17
                             color: Root.Theme.primary
 
                             Text {
@@ -926,6 +963,7 @@ Item {
                                 font.weight: Font.Bold
                                 font.letterSpacing: 1
                                 color: Root.Theme.primary
+                                Layout.fillWidth: true
                             }
 
                             Text {
@@ -947,11 +985,11 @@ Item {
                         color: Root.Theme.surfaceContainerHigh
                     }
 
-                    // Table details: 2 columns
+                    // Table details: 2 columns filling full card width
                     GridLayout {
                         columns: 2
-                        columnSpacing: 10
-                        rowSpacing: 6
+                        columnSpacing: 12
+                        rowSpacing: 8
                         Layout.fillWidth: true
 
                         // Row 1: Type
@@ -960,6 +998,7 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: Root.Theme.fontSizeXS
                             color: Root.Theme.textSecondary
+                            Layout.alignment: Qt.AlignLeft
                         }
                         Text {
                             text: bt.connectedIconType.toUpperCase()
@@ -967,7 +1006,9 @@ Item {
                             font.pixelSize: Root.Theme.fontSizeXS
                             font.weight: Font.Medium
                             color: Root.Theme.textPrimary
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
                         }
 
                         // Row 2: MAC Address
@@ -976,6 +1017,7 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: Root.Theme.fontSizeXS
                             color: Root.Theme.textSecondary
+                            Layout.alignment: Qt.AlignLeft
                         }
                         Text {
                             text: bt.connectedMac
@@ -983,7 +1025,8 @@ Item {
                             font.pixelSize: Root.Theme.fontSizeXS
                             font.weight: Font.Medium
                             color: Root.Theme.textPrimary
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
                             elide: Text.ElideRight
                         }
 
@@ -993,6 +1036,7 @@ Item {
                             font.family: Root.Theme.fontFamily
                             font.pixelSize: Root.Theme.fontSizeXS
                             color: Root.Theme.textSecondary
+                            Layout.alignment: Qt.AlignLeft
                         }
                         Text {
                             text: bt.connectedBattery !== null ? bt.connectedBattery + "%" : "N/A"
@@ -1000,7 +1044,9 @@ Item {
                             font.pixelSize: Root.Theme.fontSizeXS
                             font.weight: Font.Medium
                             color: bt.connectedBattery !== null ? Root.Theme.connected : Root.Theme.textSecondary
-                            Layout.alignment: Qt.AlignRight
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
                         }
                     }
 
@@ -1070,31 +1116,31 @@ Item {
                 }
             }
 
-            // ── Discovered Devices Drawer (Bottom drawer when scanning)
+            // ── Discovered Devices Drawer (Bottom drawer for nearby unpaired devices)
             Rectangle {
                 visible: bt.enabled && unpairedModel.count > 0
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.leftMargin: Root.Theme.paddingNormal
-                anchors.rightMargin: 24
-                anchors.bottomMargin: Root.Theme.paddingNormal
+                anchors.leftMargin: 0
+                anchors.rightMargin: 0
+                anchors.bottomMargin: 0
                 height: 60
-                radius: Root.Theme.radiusSmall
-                color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.95)
+                radius: 20
+                color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.92)
                 border.width: 1
-                border.color: Root.Theme.primary
+                border.color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.55)
                 z: 40
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.margins: 10
-                    spacing: 12
+                    spacing: 10
 
                     Text {
-                        text: "NEW DEVICES (" + unpairedModel.count + "):"
+                        text: "NEARBY (" + unpairedModel.count + "):"
                         font.family: Root.Theme.fontFamily
-                        font.pixelSize: 9
+                        font.pixelSize: 10
                         font.weight: Font.Bold
                         color: Root.Theme.primary
                     }
@@ -1110,18 +1156,31 @@ Item {
                         delegate: Rectangle {
                             required property string mac
                             required property string name
+                            required property string icon_type
+                            required property int rssi
                             height: 36
-                            width: Math.min(180, nameLabel.implicitWidth + 60)
+                            width: Math.min(220, Math.max(96, nameLabel.implicitWidth + 68))
                             radius: 18
-                            color: pairBtnMA.containsMouse ? Root.Theme.surfaceContainerHigh : Root.Theme.surfaceContainer
+                            color: bt.pairingMAC === mac
+                                ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22)
+                                : (pairBtnMA.containsMouse ? Root.Theme.surfaceContainerHigh : Root.Theme.surfaceContainer)
                             border.width: 1
-                            border.color: Root.Theme.surfaceContainerHigh
+                            border.color: bt.pairingMAC === mac
+                                ? Root.Theme.primary
+                                : (rssi > -999 ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.35) : Root.Theme.surfaceContainerHigh)
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
+                                anchors.leftMargin: 12
                                 anchors.rightMargin: 10
                                 spacing: 6
+
+                                Text {
+                                    text: bt.getDeviceIcon(icon_type)
+                                    font.family: Root.Theme.fontFamily
+                                    font.pixelSize: 13
+                                    color: Root.Theme.primary
+                                }
 
                                 Text {
                                     id: nameLabel
@@ -1134,9 +1193,9 @@ Item {
                                 }
 
                                 Text {
-                                    text: "󰐕" // Plus / Pair
-                                    font.family: Root.Theme.fontFamily
-                                    font.pixelSize: 12
+                                    text: bt.pairingMAC === mac ? "sync" : "add"
+                                    font.family: Root.Theme.iconFont
+                                    font.pixelSize: 15
                                     color: Root.Theme.primary
                                 }
                             }

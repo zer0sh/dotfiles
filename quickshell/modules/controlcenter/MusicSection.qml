@@ -8,11 +8,12 @@ import "../.." as Root
 Rectangle {
     id: root
 
-    implicitHeight: 136
+    implicitHeight: 152
     implicitWidth: 320
 
     property MprisPlayer _player: null
     property bool panelVisible: false
+    property real livePosition: 0.0
 
     signal openAppRequested()
 
@@ -26,11 +27,58 @@ Rectangle {
         id: focusPlayerProc
     }
 
+    Process {
+        id: posProc
+        command: ["playerctl", "position"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var val = parseFloat(text.trim())
+                if (!isNaN(val) && val >= 0) {
+                    root.livePosition = val
+                }
+            }
+        }
+    }
+
+    readonly property int stepIntervalMs: (_player && _player.length > 0 && ccWaveRow.barCount > 0)
+        ? Math.max(1000, Math.min(15000, Math.round((_player.length * 1000) / ccWaveRow.barCount)))
+        : 2000
+
     Timer {
-        interval: 2000
+        interval: root.stepIntervalMs
         running: root.panelVisible
+        triggeredOnStart: true
         repeat: true
-        onTriggered: root._refreshPlayer()
+        onTriggered: {
+            root._refreshPlayer()
+            if (root._player && !posProc.running) {
+                posProc.running = true
+            }
+        }
+    }
+
+    Connections {
+        target: root._player
+        function onPostTrackChanged() {
+            if (root.panelVisible && !posProc.running) posProc.running = true
+        }
+        function onPlaybackStateChanged() {
+            if (root.panelVisible && !posProc.running) posProc.running = true
+        }
+    }
+
+    on_PlayerChanged: {
+        root.livePosition = (_player && _player.position >= 0) ? _player.position : 0.0
+        if (root.panelVisible && _player && !posProc.running) {
+            posProc.running = true
+        }
+    }
+
+    onPanelVisibleChanged: {
+        if (panelVisible) {
+            _refreshPlayer()
+            if (_player && !posProc.running) posProc.running = true
+        }
     }
 
     Component.onCompleted: _refreshPlayer()
@@ -106,28 +154,18 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 12
 
-            // Album Art
-            Rectangle {
+            // Circular Album Art
+            Root.CircularArt {
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 52
-                radius: 12
-                clip: true
-                color: _player && _player.trackArtUrl !== "" ? "transparent" : Qt.rgba(255, 255, 255, 0.1)
-
-                Image {
-                    anchors.fill: parent
-                    source: _player ? _player.trackArtUrl : ""
-                    fillMode: Image.PreserveAspectCrop
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "music_note"
-                    font.family: Root.Theme.iconFont
-                    font.pixelSize: 26
-                    color: Root.Theme.textSecondary
-                    visible: !_player || _player.trackArtUrl === ""
-                }
+                sourceUrl: _player ? _player.trackArtUrl : ""
+                fallbackIcon: "music_note"
+                fallbackFont: Root.Theme.iconFont
+                fallbackPixelSize: 26
+                fallbackColor: Root.Theme.textSecondary
+                backgroundColor: Qt.rgba(255, 255, 255, 0.10)
+                borderWidth: 1
+                borderColor: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.45)
 
                 MouseArea {
                     anchors.fill: parent
@@ -207,22 +245,71 @@ Rectangle {
             }
         }
 
-        // Progress Bar
-        Rectangle {
+        // Waveform Progress Bar (matching Launcher /music mini-player)
+        Item {
+            id: musicProgressTrack
             Layout.fillWidth: true
-            height: 4
-            radius: 2
-            color: Qt.rgba(255, 255, 255, 0.12)
+            height: 22
             visible: _player !== null && _player.length > 0
 
-            Rectangle {
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                width: parent.width * (_player && _player.length > 0 ? Math.min(_player.position / _player.length, 1) : 0)
-                radius: parent.radius
-                color: Root.Theme.primary
-                Behavior on width { NumberAnimation { duration: 200 } }
+            readonly property real effectivePos: root.livePosition > 0 ? root.livePosition : (_player ? _player.position : 0)
+            readonly property real progress: (_player && _player.length > 0)
+                ? Math.min(Math.max(effectivePos / _player.length, 0.0), 1.0)
+                : 0.0
+            readonly property bool isPlaying: _player !== null && (_player.isPlaying || _player.playbackState === MprisPlaybackState.Playing)
+            property real wavePhase: 0.0
+
+            NumberAnimation on wavePhase {
+                running: musicProgressTrack.isPlaying && root.panelVisible
+                from: 0
+                to: Math.PI * 2
+                duration: 1400
+                loops: Animation.Infinite
+            }
+
+            Row {
+                id: ccWaveRow
+                anchors.centerIn: parent
+                width: parent.width
+                height: parent.height
+                spacing: 3
+
+                readonly property int barCount: Math.max(12, Math.floor((width + spacing) / (3 + spacing)))
+
+                Repeater {
+                    model: ccWaveRow.barCount
+
+                    Rectangle {
+                        required property int index
+                        readonly property real frac: ccWaveRow.barCount > 1 ? index / (ccWaveRow.barCount - 1) : 0
+                        readonly property bool played: frac <= musicProgressTrack.progress
+                        readonly property real baseAmp: 0.32 + 0.52 * Math.abs(Math.sin(index * 1.37 + 0.5) * Math.cos(index * 0.63))
+                        readonly property real animAmp: musicProgressTrack.isPlaying
+                            ? (0.18 * Math.sin(musicProgressTrack.wavePhase + index * 0.75))
+                            : 0.0
+
+                        width: 3
+                        height: Math.max(4, Math.min(musicProgressTrack.height, musicProgressTrack.height * (baseAmp + animAmp)))
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: 1.5
+                        color: played ? Root.Theme.primary : Qt.rgba(255, 255, 255, 0.18)
+
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                    }
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: function(mouse) {
+                    if (root._player && root._player.length > 0 && root._player.canSeek) {
+                        var frac = Math.max(0, Math.min(1, mouse.x / width))
+                        var targetPos = frac * root._player.length
+                        root._player.position = targetPos
+                        root.livePosition = targetPos
+                    }
+                }
             }
         }
 

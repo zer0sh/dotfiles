@@ -18,6 +18,7 @@ Item {
     property string defaultSinkName: ""
     property string defaultSourceName: ""
     property bool loading: false
+    property bool restoringDefault: false
 
     // Track PipeWire native default sink and source for instant event updates without polling
     PwObjectTracker {
@@ -77,6 +78,28 @@ Item {
         }
     }
 
+    // 4. Restore OS default sink/source via WirePlumber + priority safeguards
+    Process {
+        id: restoreProc
+        command: ["/home/zero/dotfiles/quickshell/scripts/audio-manager.py", "restore-default"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                audioPanel.restoringDefault = false;
+                try {
+                    if (text.trim() === "") return;
+                    var res = JSON.parse(text.trim());
+                    if (res && res.state) {
+                        audioPanel.applyState(res.state);
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: (code, status) => {
+            audioPanel.restoringDefault = false;
+            audioPanel.refresh();
+        }
+    }
+
     // React entirely on-demand: when navigating into Audio sub-page
     onXChanged: {
         if (x === 0) {
@@ -97,6 +120,13 @@ Item {
     function refresh() {
         loading = true;
         fetchStatusProc.running = true;
+    }
+
+    function restoreDefault() {
+        if (restoringDefault) return;
+        restoringDefault = true;
+        loading = true;
+        restoreProc.running = true;
     }
 
     function setDefaultSink(name) {
@@ -194,15 +224,16 @@ Item {
         anchors.margins: 20
         spacing: 16
 
-        // ── Top Header Row (flat, matching Control Center & Battery) ──
+        // ── Top Header Row (flat, matching Control Center & Radar pages) ──
         RowLayout {
             Layout.fillWidth: true
-            spacing: 14
+            spacing: 10
 
             // Back button
             Rectangle {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
                 radius: 20
                 color: backBtn.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.08)
                 border.width: 1
@@ -230,6 +261,8 @@ Item {
             ColumnLayout {
                 spacing: 1
                 Layout.fillWidth: true
+                Layout.leftMargin: 4
+                Layout.alignment: Qt.AlignVCenter
 
                 Text {
                     text: "Audio"
@@ -237,6 +270,8 @@ Item {
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
                     color: Root.Theme.textPrimary
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
 
                 Text {
@@ -263,11 +298,58 @@ Item {
                 }
             }
 
+            // Restore OS Default button
+            Rectangle {
+                Layout.preferredHeight: 40
+                Layout.preferredWidth: resetDefaultRow.implicitWidth + 24
+                Layout.alignment: Qt.AlignVCenter
+                radius: 20
+                color: audioPanel.restoringDefault
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22)
+                    : (resetDefaultMa.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06))
+                border.width: 1
+                border.color: audioPanel.restoringDefault
+                    ? Root.Theme.primary
+                    : (resetDefaultMa.containsMouse ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.45) : Qt.rgba(255, 255, 255, 0.10))
+                Behavior on color { ColorAnimation { duration: 100 } }
+                Behavior on border.color { ColorAnimation { duration: 100 } }
+
+                RowLayout {
+                    id: resetDefaultRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Text {
+                        text: "restart_alt"
+                        font.family: Root.Theme.iconFont
+                        font.pixelSize: 18
+                        color: resetDefaultMa.containsMouse || audioPanel.restoringDefault ? Root.Theme.primary : Root.Theme.textSecondary
+                    }
+
+                    Text {
+                        text: "Reset Default"
+                        font.family: Root.Theme.fontFamily
+                        font.pixelSize: Root.Theme.fontSizeXS
+                        font.weight: Font.Medium
+                        color: resetDefaultMa.containsMouse || audioPanel.restoringDefault ? Root.Theme.textPrimary : Root.Theme.textSecondary
+                    }
+                }
+
+                MouseArea {
+                    id: resetDefaultMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: audioPanel.restoreDefault()
+                }
+            }
+
             // Refresh button
             Rectangle {
-                Layout.preferredWidth: 38
-                Layout.preferredHeight: 38
-                radius: 19
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                Layout.alignment: Qt.AlignVCenter
+                radius: 20
                 color: refreshMa.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.06)
                 border.width: 1
                 border.color: Qt.rgba(255, 255, 255, 0.10)
@@ -310,10 +392,17 @@ Item {
             // Tab Outputs
             Rectangle {
                 Layout.fillWidth: true
-                height: 36
-                radius: 18
-                color: audioPanel.currentTab === "outputs" ? Root.Theme.primaryContainer : Root.Theme.surfaceContainerHigh
+                height: 38
+                radius: 19
+                color: audioPanel.currentTab === "outputs"
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.18)
+                    : (outTabMa.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.04))
+                border.width: 1
+                border.color: audioPanel.currentTab === "outputs"
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.55)
+                    : Qt.rgba(255, 255, 255, 0.08)
                 Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on border.color { ColorAnimation { duration: 120 } }
 
                 RowLayout {
                     anchors.centerIn: parent
@@ -336,7 +425,9 @@ Item {
                 }
 
                 MouseArea {
+                    id: outTabMa
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: audioPanel.currentTab = "outputs"
                 }
@@ -345,10 +436,17 @@ Item {
             // Tab Inputs
             Rectangle {
                 Layout.fillWidth: true
-                height: 36
-                radius: 18
-                color: audioPanel.currentTab === "inputs" ? Root.Theme.primaryContainer : Root.Theme.surfaceContainerHigh
+                height: 38
+                radius: 19
+                color: audioPanel.currentTab === "inputs"
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.18)
+                    : (inTabMa.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.04))
+                border.width: 1
+                border.color: audioPanel.currentTab === "inputs"
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.55)
+                    : Qt.rgba(255, 255, 255, 0.08)
                 Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on border.color { ColorAnimation { duration: 120 } }
 
                 RowLayout {
                     anchors.centerIn: parent
@@ -371,7 +469,9 @@ Item {
                 }
 
                 MouseArea {
+                    id: inTabMa
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: audioPanel.currentTab = "inputs"
                 }
@@ -380,10 +480,17 @@ Item {
             // Tab Apps
             Rectangle {
                 Layout.fillWidth: true
-                height: 36
-                radius: 18
-                color: audioPanel.currentTab === "apps" ? Root.Theme.primaryContainer : Root.Theme.surfaceContainerHigh
+                height: 38
+                radius: 19
+                color: audioPanel.currentTab === "apps"
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.18)
+                    : (appsTabMa.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.04))
+                border.width: 1
+                border.color: audioPanel.currentTab === "apps"
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.55)
+                    : Qt.rgba(255, 255, 255, 0.08)
                 Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on border.color { ColorAnimation { duration: 120 } }
 
                 RowLayout {
                     anchors.centerIn: parent
@@ -406,7 +513,9 @@ Item {
                 }
 
                 MouseArea {
+                    id: appsTabMa
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: audioPanel.currentTab = "apps"
                 }
@@ -426,13 +535,15 @@ Item {
             delegate: Rectangle {
                 id: deviceCard
                 width: ListView.view.width
-                height: 96
-                radius: 16
+                height: 98
+                radius: 20
                 color: modelData.isDefault
                     ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.12)
                     : (cardMa.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.04))
-                border.width: 1
-                border.color: modelData.isDefault ? Root.Theme.primary : Qt.rgba(255, 255, 255, 0.08)
+                border.width: modelData.isDefault ? 1.5 : 1
+                border.color: modelData.isDefault
+                    ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.65)
+                    : Qt.rgba(255, 255, 255, 0.08)
                 Behavior on color { ColorAnimation { duration: 120 } }
 
                 property int currentVolume: modelData.volume
@@ -464,6 +575,27 @@ Item {
                     }
                 }
 
+                // Declared before ColumnLayout so child mute button keeps click priority
+                MouseArea {
+                    id: cardMa
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.rightMargin: 48
+                    height: 52
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (!modelData.isDefault) {
+                            if (audioPanel.currentTab === "inputs") {
+                                audioPanel.setDefaultSource(modelData.name);
+                            } else {
+                                audioPanel.setDefaultSink(modelData.name);
+                            }
+                        }
+                    }
+                }
+
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 12
@@ -476,9 +608,10 @@ Item {
 
                         // Device Type Icon
                         Rectangle {
-                            width: 34
-                            height: 34
-                            radius: 17
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 18
                             color: modelData.isDefault ? Root.Theme.primary : Root.Theme.surfaceContainerHigh
 
                             Text {
@@ -493,6 +626,7 @@ Item {
                         // Labels (Click to set as default)
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
                             spacing: 1
 
                             Text {
@@ -518,10 +652,13 @@ Item {
                         // Default Status Indicator
                         Rectangle {
                             visible: modelData.isDefault
-                            height: 24
-                            implicitWidth: defaultLabelRow.width + 14
-                            radius: 12
-                            color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22)
+                            height: 26
+                            implicitWidth: defaultLabelRow.width + 16
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 13
+                            color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.20)
+                            border.width: 1
+                            border.color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.45)
 
                             RowLayout {
                                 id: defaultLabelRow
@@ -547,12 +684,15 @@ Item {
 
                         // Mute button
                         Rectangle {
-                            width: 32
-                            height: 32
-                            radius: 16
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 17
                             color: modelData.muted
                                 ? Qt.rgba(Root.Theme.error.r, Root.Theme.error.g, Root.Theme.error.b, 0.25)
                                 : (muteMa.containsMouse ? Root.Theme.surfaceContainerHigh : "transparent")
+                            border.width: modelData.muted || muteMa.containsMouse ? 1 : 0
+                            border.color: modelData.muted ? Qt.rgba(Root.Theme.error.r, Root.Theme.error.g, Root.Theme.error.b, 0.45) : Qt.rgba(255, 255, 255, 0.10)
                             Behavior on color { ColorAnimation { duration: 100 } }
 
                             Text {
@@ -600,8 +740,8 @@ Item {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                height: 8
-                                radius: 4
+                                height: 6
+                                radius: 3
                                 color: Root.Theme.sliderTrack
 
                                 Rectangle {
@@ -614,9 +754,9 @@ Item {
 
                                 // Visible thumb knob
                                 Rectangle {
-                                    width: 14
-                                    height: 14
-                                    radius: 7
+                                    width: 16
+                                    height: 16
+                                    radius: 8
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: Math.max(0, Math.min(trackRect.width - width, trackRect.width * (deviceCard.displayVolume / 100.0) - width / 2))
                                     color: modelData.muted ? Root.Theme.textSecondary : Root.Theme.primary
@@ -673,26 +813,6 @@ Item {
                         }
                     }
                 }
-
-                // Click header area to select device as default
-                MouseArea {
-                    id: cardMa
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: 50
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (!modelData.isDefault) {
-                            if (audioPanel.currentTab === "inputs") {
-                                audioPanel.setDefaultSource(modelData.name);
-                            } else {
-                                audioPanel.setDefaultSink(modelData.name);
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -722,8 +842,8 @@ Item {
             delegate: Rectangle {
                 id: appCard
                 width: ListView.view.width
-                height: 96
-                radius: 16
+                height: 98
+                radius: 20
                 color: appMa.containsMouse ? Root.Theme.surfaceContainerHigh : Qt.rgba(255, 255, 255, 0.04)
                 border.width: 1
                 border.color: Qt.rgba(255, 255, 255, 0.08)
@@ -766,9 +886,10 @@ Item {
 
                         // App Icon Badge
                         Rectangle {
-                            width: 34
-                            height: 34
-                            radius: 17
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 18
                             color: Root.Theme.surfaceContainerHigh
 
                             Text {
@@ -807,12 +928,15 @@ Item {
 
                         // App Mute button
                         Rectangle {
-                            width: 32
-                            height: 32
-                            radius: 16
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 17
                             color: modelData.muted
                                 ? Qt.rgba(Root.Theme.error.r, Root.Theme.error.g, Root.Theme.error.b, 0.25)
                                 : (appMuteMa.containsMouse ? Root.Theme.surfaceContainerHigh : "transparent")
+                            border.width: modelData.muted || appMuteMa.containsMouse ? 1 : 0
+                            border.color: modelData.muted ? Qt.rgba(Root.Theme.error.r, Root.Theme.error.g, Root.Theme.error.b, 0.45) : Qt.rgba(255, 255, 255, 0.10)
                             Behavior on color { ColorAnimation { duration: 100 } }
 
                             Text {
@@ -848,8 +972,8 @@ Item {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                height: 8
-                                radius: 4
+                                height: 6
+                                radius: 3
                                 color: Root.Theme.sliderTrack
 
                                 Rectangle {
@@ -862,9 +986,9 @@ Item {
 
                                 // Visible thumb knob
                                 Rectangle {
-                                    width: 14
-                                    height: 14
-                                    radius: 7
+                                    width: 16
+                                    height: 16
+                                    radius: 8
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: Math.max(0, Math.min(appTrackRect.width - width, appTrackRect.width * (appCard.appDisplayVolume / 100.0) - width / 2))
                                     color: modelData.muted ? Root.Theme.textSecondary : Root.Theme.primary
