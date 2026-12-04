@@ -3,6 +3,7 @@
 [config]
 mode = "dark"
 type = "scheme-vibrant"
+contrast = -0.25
 source_color_index = 0
 
 [templates.waybar]

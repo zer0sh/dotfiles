@@ -132,38 +132,7 @@ window#waybar {
 
 /* ========== RIGHT MODULES ========== */
 
-/* System tray: unified pill matching quick_actions & hardware_status, collapses when empty */
-#tray {
-    padding: 0 10px;
-    margin-top: 5px;
-    margin-bottom: 7px;
-    margin-left: 4px;
-    margin-right: 4px;
-    border-radius: 12px;
-    background: alpha(@text, 0.08);
-    transition: all 0.2s ease;
-}
-
-#tray.empty {
-    padding: 0;
-    margin: 0;
-    min-width: 0;
-    background: transparent;
-    border: none;
-}
-
-#tray > * {
-    padding: 0 8px;
-    margin: 0 2px;
-    border-radius: 13px;
-    background: transparent;
-    transition: all 0.2s ease;
-}
-
-#tray > *:hover {
-    background: alpha(@text, 0.12);
-}
-
+/* System tray states (base pill & item styling linked from quick-actions.css) */
 #tray > .passive {
     -gtk-icon-effect: dim;
 }

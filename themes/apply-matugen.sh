@@ -39,9 +39,14 @@ printf '%s\n' "$WALLPAPER" > "$STATE_FILE"
 printf '%s\n' "$MODE" > "$MODE_FILE"
 printf '%s\n' "$TYPE" > "$TYPE_FILE"
 
+CONTRAST="-0.25"
+if [[ "$MODE" == "light" ]]; then
+    CONTRAST="0.15"
+fi
+
 matugen image "$WALLPAPER" \
     --config "$HOME/.config/matugen/config.toml" \
-    -t "$TYPE" --contrast 0.2 \
+    -t "$TYPE" --contrast "$CONTRAST" \
     --mode "$MODE" --source-color-index 0 --quiet
 
 hyprctl reload 2>/dev/null || true
@@ -91,14 +96,13 @@ if [[ -x "$SPICETIFY_BIN" ]] && [[ -f "$HOME/.config/spicetify/config-xpui.ini" 
     (
         exec 9>/tmp/spicetify-apply.lock
         flock -w 15 9 || exit 0
-        # Clean stale Chromium Singleton locks if Spotify is not running
-        if ! pgrep -x spotify >/dev/null 2>&1; then
+        if pgrep -x spotify >/dev/null 2>&1; then
+            # Spotify is running: refresh styles and restart cleanly so CSS never loads half-baked
+            "$SPICETIFY_BIN" refresh >/dev/null 2>&1 || "$SPICETIFY_BIN" apply >/dev/null 2>&1 || true
+        else
+            # Clean stale Chromium Singleton locks if Spotify is not running
             rm -f "$HOME/.cache/spotify/SingletonLock" "$HOME/.cache/spotify/SingletonCookie" "$HOME/.cache/spotify/SingletonSocket" 2>/dev/null || true
-        fi
-        "$SPICETIFY_BIN" apply -n 2>/dev/null || true
-        # If Spotify is currently open in Hyprland, reload its interface live without restarting
-        if pgrep -x spotify >/dev/null 2>&1 && command -v hyprctl >/dev/null 2>&1 && hyprctl clients 2>/dev/null | grep -q "class: Spotify"; then
-            hyprctl dispatch sendshortcut "CTRL SHIFT, R, class:^(Spotify)$" 2>/dev/null || true
+            "$SPICETIFY_BIN" refresh -n >/dev/null 2>&1 || "$SPICETIFY_BIN" apply -n >/dev/null 2>&1 || true
         fi
     ) &
 fi
