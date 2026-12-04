@@ -481,4 +481,14 @@ done
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface gtk-theme 'custom-dark' 2>/dev/null || true
 
+# Refresh Nautilus (GNOME Files) only when no window is open (idle background daemon),
+# so active file copies/operations are never interrupted, then pre-warm the service
+# so the next launch is instant instead of a slow cold start.
+if pgrep -x nautilus >/dev/null 2>&1; then
+    if ! command -v hyprctl >/dev/null 2>&1 || ! hyprctl clients 2>/dev/null | grep -q "class: org.gnome.Nautilus"; then
+        nautilus -q 2>/dev/null || true
+        nohup nautilus --gapplication-service </dev/null >/dev/null 2>&1 &
+    fi
+fi
+
 

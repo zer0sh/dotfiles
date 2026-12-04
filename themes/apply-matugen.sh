@@ -90,6 +90,16 @@ gsettings set org.gnome.desktop.interface gtk-theme "$TARGET_GTK_THEME" 2>/dev/n
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface icon-theme "$TARGET_ICON_THEME" 2>/dev/null || true
 
+# Refresh Nautilus (GNOME Files) only when no window is open (idle background daemon),
+# so active file copies/operations are never interrupted, then pre-warm the service
+# so the next launch is instant instead of a slow cold start.
+if pgrep -x nautilus >/dev/null 2>&1; then
+    if ! command -v hyprctl >/dev/null 2>&1 || ! hyprctl clients 2>/dev/null | grep -q "class: org.gnome.Nautilus"; then
+        nautilus -q 2>/dev/null || true
+        nohup nautilus --gapplication-service </dev/null >/dev/null 2>&1 &
+    fi
+fi
+
 # Refresh Spicetify theme colors in background if active theme is matugen
 SPICETIFY_BIN="$(which spicetify 2>/dev/null || echo "$HOME/.spicetify/spicetify")"
 if [[ -x "$SPICETIFY_BIN" ]] && [[ -f "$HOME/.config/spicetify/config-xpui.ini" ]] && grep -q "current_theme *= *matugen" "$HOME/.config/spicetify/config-xpui.ini" 2>/dev/null; then

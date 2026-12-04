@@ -109,6 +109,6 @@ colors_to_compare = [
     { name = "yellow",     color = "#f9bd30" },
 ]
 compare_to = "{{ colors.primary.default.hex }}"
-post_hook = "sh -c '(papirus-folders -t Papirus-Matugen-Dark -C {{ closest_color }} && papirus-folders -t Papirus-Matugen-Light -C {{ closest_color }} && papirus-folders -t Papirus-Matugen -C {{ closest_color }}) >/dev/null 2>&1 &'"
+post_hook = "(CUR=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d \\047); $HOME/.local/bin/papirus-folders -t Papirus-Matugen-Dark -C {{ closest_color }} && $HOME/.local/bin/papirus-folders -t Papirus-Matugen-Light -C {{ closest_color }} && $HOME/.local/bin/papirus-folders -t Papirus-Matugen -C {{ closest_color }} && [ -n \"$CUR\" ] && gsettings set org.gnome.desktop.interface icon-theme Adwaita && gsettings set org.gnome.desktop.interface icon-theme \"$CUR\") >/dev/null 2>&1 &"
 index = 1
 
