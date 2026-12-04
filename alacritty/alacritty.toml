@@ -14,3 +14,10 @@ style = { shape = "Underline", blinking = "On" }
 normal = { family = "BlexMono Nerd Font", style = "Bold" }
 bold   = { family = "BlexMono Nerd Font", style = "Bold" }
 italic = { family = "BlexMono Nerd Font", style = "Bold Italic" }
+
+[keyboard]
+bindings = [
+  { key = "C", mods = "Control", action = "Copy" },
+  { key = "V", mods = "Control", action = "Paste" },
+  { key = "C", mods = "Control|Shift", chars = "\u0003" },
+]

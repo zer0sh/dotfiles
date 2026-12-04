@@ -106,38 +106,10 @@ def query_dbus():
             state["text"] = ""
 
 def choose_player():
-    """Interactive GUI selector via wofi (only runs if 'choose' argument is passed)."""
+    """Interactive GUI selector via Quickshell MediaSelector."""
     import subprocess
-    script_dir = os.path.dirname(os.path.realpath(__file__))
-    style_css = os.path.join(script_dir, "island-dropdown.css")
-    
-    players = [str(n).replace("org.mpris.MediaPlayer2.", "") for n in bus.list_names() if n.startswith("org.mpris.MediaPlayer2.")]
-    players = sorted(list(set(players)))
-    if not players:
-        subprocess.run(["notify-send", "-t", "2500", "Media Source", "No active media players found"])
-        sys.exit(0)
-
-    menu = ["󰓇 Automatic (follow active)"] + [f"󰝚 {p}" for p in players]
-    menu_input = "\n".join(menu)
-    wofi = subprocess.run([
-        "wofi", "--dmenu", "-p", "Media Source", "-i", "--lines", "5",
-        "--width", "320", "--location", "top", "--yoffset", "42",
-        "--style", style_css
-    ], input=menu_input, capture_output=True, text=True)
-
-    selected = wofi.stdout.strip()
-    if not selected:
-        sys.exit(0)
-
-    if "Automatic" in selected:
-        if os.path.exists(TARGET_PLAYER_FILE):
-            try:
-                os.remove(TARGET_PLAYER_FILE)
-            except OSError:
-                pass
-        subprocess.run(["notify-send", "-t", "2000", "Media Source", "Automatic mode enabled"])
-    else:
-        clean = selected.replace("󰝚", "").strip()
+    subprocess.run(["qs", "ipc", "call", "mediaselector", "toggle"])
+    sys.exit(0)
         with open(TARGET_PLAYER_FILE, "w") as f:
             f.write(clean)
         subprocess.run(["notify-send", "-t", "2000", "Media Source", f"Selected: {clean}"])

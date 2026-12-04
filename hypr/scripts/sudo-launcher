@@ -1,43 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Launcher para apps que requieren root, con el estilo de wofi.
-# Uso: sudo-launcher
-# - Muestra una lista de apps comunes y permite escribir cualquier comando.
-# - Ejecuta la selección con pkexec (Polkit).
-#
-# Variables de entorno del entorno gráfico que pkexec debe heredar para que la
-# ventana aparezca en la sesión Wayland.
-
-WOFI_CONF="$HOME/.config/wofi/config"
-WOFI_STYLE="$HOME/.config/wofi/style.css"
-
-# nombre visible \t binario (nombre se muestra, binario se ejecuta)
-declare -A RUN=(
-    [GParted]="gparted"
-    [Synaptic]="synaptic"
-    [Timeshift]="timeshift"
-    [Gnome System Monitor]="gnome-system-monitor"
-    [Gnome Logs]="gnome-logs"
-    [Gnome Disks]="gnome-disks"
-    [Nautilus]="nautilus"
-    [Blueman Manager]="blueman-manager"
-    [Geany]="geany"
-    [Htop]="htop"
-)
-
-# Aplicaciones que viven en terminal (no abren ventana propia).
-TERMINAL_CMDS=(htop)
-
-prompt="🔐 root:"
-choice="$(
-    printf '%s\n' "${!RUN[@]}" \
-        | sort -f \
-        | wofi --conf "$WOFI_CONF" --style "$WOFI_STYLE" \
-               --dmenu --insensitive --exec-search \
-               --prompt "$prompt" \
-               --cache-file "/tmp/wofi-root"
-)"
+# Launcher para apps que requieren root vía Quickshell.
+exec qs ipc call launcher show
 
 [[ -n "$choice" ]] || exit 1
 

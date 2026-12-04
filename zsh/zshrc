@@ -99,3 +99,5 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # opencode
 export PATH=/home/zero/.opencode/bin:$PATH
+export OLLAMA_HOST=0.0.0.0:11434
+export OLLAMA_ORIGINS=*

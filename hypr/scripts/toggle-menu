@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Toggle launcher para Quickshell Caelestia (con fallback a Wofi)
+# Toggle launcher para Quickshell
 # ==============================================================================
 
 if pgrep -x quickshell >/dev/null 2>&1 || pgrep -f "qs.*shell.qml" >/dev/null 2>&1; then
-    quickshell ipc call launcher toggle
+    qs ipc call launcher toggle
 else
-    if pidof wofi >/dev/null 2>&1; then
-        killall wofi
-    else
-        exec wofi --conf "$HOME/.config/wofi/config" --style "$HOME/.config/wofi/style.css" --show drun
-    fi
+    qs -d -p "$HOME/.config/quickshell/shell.qml"
+    sleep 0.4
+    qs ipc call launcher toggle
 fi

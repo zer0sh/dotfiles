@@ -89,9 +89,15 @@ gsettings set org.gnome.desktop.interface icon-theme "$TARGET_ICON_THEME" 2>/dev
 SPICETIFY_BIN="$(which spicetify 2>/dev/null || echo "$HOME/.spicetify/spicetify")"
 if [[ -x "$SPICETIFY_BIN" ]] && [[ -f "$HOME/.config/spicetify/config-xpui.ini" ]] && grep -q "current_theme *= *matugen" "$HOME/.config/spicetify/config-xpui.ini" 2>/dev/null; then
     (
+        exec 9>/tmp/spicetify-apply.lock
+        flock -w 15 9 || exit 0
+        # Clean stale Chromium Singleton locks if Spotify is not running
+        if ! pgrep -x spotify >/dev/null 2>&1; then
+            rm -f "$HOME/.cache/spotify/SingletonLock" "$HOME/.cache/spotify/SingletonCookie" "$HOME/.cache/spotify/SingletonSocket" 2>/dev/null || true
+        fi
         "$SPICETIFY_BIN" apply -n 2>/dev/null || true
         # If Spotify is currently open in Hyprland, reload its interface live without restarting
-        if command -v hyprctl >/dev/null 2>&1 && hyprctl clients 2>/dev/null | grep -q "class: Spotify"; then
+        if pgrep -x spotify >/dev/null 2>&1 && command -v hyprctl >/dev/null 2>&1 && hyprctl clients 2>/dev/null | grep -q "class: Spotify"; then
             hyprctl dispatch sendshortcut "CTRL SHIFT, R, class:^(Spotify)$" 2>/dev/null || true
         fi
     ) &

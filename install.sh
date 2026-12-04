@@ -13,7 +13,6 @@ APPS=(
     "quickshell:quickshell"
     "kitty:kitty"
     "alacritty:alacritty"
-    "wofi:wofi"
     "yazi:yazi"
     "btop:btop"
     "fastfetch:fastfetch"

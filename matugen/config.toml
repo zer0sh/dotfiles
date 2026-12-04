@@ -9,9 +9,6 @@ source_color_index = 0
 input_path = "~/.config/matugen/templates/waybar.css"
 output_path = "~/.config/themes/current/waybar.css"
 
-[templates.wofi]
-input_path = "~/.config/matugen/templates/wofi.css"
-output_path = "~/.config/themes/current/wofi.css"
 
 [templates.kitty]
 input_path = "~/.config/matugen/templates/kitty.conf"
