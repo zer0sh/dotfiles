@@ -128,9 +128,9 @@ Scope {
         deskClock.refreshGreeting()
     }
 
-    // Actualización cada segundo (solo cuando el gadget está activo en pantalla).
+    // Actualización cada 15s (solo muestra HH•mm y % del día; evita animación continua a 60fps).
     Timer {
-        interval: 1000
+        interval: 15000
         repeat: true
         running: deskClock.panelVisible
         onTriggered: deskClock.updateClock()
@@ -268,7 +268,7 @@ Scope {
                             radius: 7
                             color: Qt.lighter(Root.Theme.primary, 1.3)
                             Behavior on width {
-                                NumberAnimation { duration: 1000; easing.type: Easing.OutCubic }
+                                NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
                             }
                         }
                     }

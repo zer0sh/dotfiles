@@ -38,6 +38,10 @@ QtObject {
         }
     }
 
+    function reload() {
+        fileReader.reload();
+    }
+
     Component.onCompleted: readPalette()
 
     property QtObject fileReader: FileView {
@@ -45,6 +49,6 @@ QtObject {
         blockLoading: true
         watchChanges: true
         onLoaded: palette.readPalette()
-        onFileChanged: palette.readPalette()
+        onFileChanged: fileReader.reload()
     }
 }

@@ -20,10 +20,22 @@ Scope {
     readonly property var sections: [
         { id: "profile", label: "Profile", icon: "person", desc: "Account and avatar" },
         { id: "theme", label: "Theme & Style", icon: "palette", desc: "Colors, Matugen and presets" },
+        { id: "system", label: "System", icon: "tune", desc: "Power, display and system controls" },
         { id: "lockscreen", label: "Lock Screen", icon: "lock", desc: "Screen lock timeout and hypridle" },
         { id: "weather", label: "Weather & Location", icon: "cloud", desc: "Forecast location and custom label" },
         { id: "about", label: "About", icon: "info", desc: "System specifications" }
     ]
+
+    IpcHandler {
+        target: "settings"
+        function toggle(): void { settingsRoot.visible = !settingsRoot.visible; }
+        function open(): void   { settingsRoot.visible = true; }
+        function close(): void  { settingsRoot.visible = false; }
+        function openSection(section: string): void {
+            if (section !== "") settingsRoot.currentSection = section;
+            settingsRoot.visible = true;
+        }
+    }
 
     onVisibleChanged: {
         if (visible) {
@@ -133,7 +145,7 @@ Scope {
                     Rectangle {
                         Layout.preferredWidth: 230
                         Layout.fillHeight: true
-                        color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.4)
+                        color: "transparent"
 
                         ColumnLayout {
                             anchors.fill: parent
@@ -178,6 +190,8 @@ Scope {
                                         color: isSelected
                                             ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.16)
                                             : (isHovered ? Root.Theme.surfaceContainerHigh : "transparent")
+                                        border.width: isSelected ? 1.5 : 0
+                                        border.color: isSelected ? Root.Theme.primary : "transparent"
 
                                         Behavior on color { ColorAnimation { duration: Root.Theme.animDurationFast } }
 
@@ -2630,6 +2644,516 @@ Scope {
                                                 }
                                             }
                                         }
+                                    }
+
+                                    // ── 6. SECCIÓN SYSTEM ───────────────────────────────────────
+                                    ColumnLayout {
+                                        id: systemCol
+                                        visible: settingsRoot.currentSection === "system"
+                                        Layout.fillWidth: true
+                                        spacing: 16
+
+                                    Text {
+                                        text: "System & Controls"
+                                        font.family: Root.Theme.fontFamily
+                                        font.pixelSize: 22
+                                        font.weight: Font.Bold
+                                        color: Root.Theme.textPrimary
+                                    }
+
+                                    Text {
+                                        text: "Manage power profiles, display modes, and system utilities"
+                                        font.family: Root.Theme.fontFamily
+                                        font.pixelSize: 13
+                                        color: Root.Theme.textSecondary
+                                    }
+
+                                    Process {
+                                        id: sysCmdProc
+                                    }
+
+                                    // Power Profiles
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: powerCol.implicitHeight + 32
+                                        radius: 24
+                                        color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.65)
+                                        border.width: 1
+                                        border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.40)
+
+                                        ColumnLayout {
+                                            id: powerCol
+                                            anchors.fill: parent
+                                            anchors.margins: 16
+                                            spacing: 12
+
+                                            Text {
+                                                text: "Power Profile"
+                                                font.family: Root.Theme.fontFamily
+                                                font.pixelSize: 15
+                                                font.weight: Font.DemiBold
+                                                color: Root.Theme.textPrimary
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+
+                                                Repeater {
+                                                    model: [
+                                                        { id: "performance", label: "Performance", icon: "bolt" },
+                                                        { id: "balanced", label: "Balanced", icon: "balance" },
+                                                        { id: "power-saver", label: "Power Saver", icon: "eco" }
+                                                    ]
+
+                                                    Rectangle {
+                                                        Layout.fillWidth: true
+                                                        Layout.preferredHeight: 42
+                                                        radius: height / 2
+                                                        color: pwrMA.containsMouse
+                                                            ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22)
+                                                            : Qt.rgba(Root.Theme.surfaceContainerHigh.r, Root.Theme.surfaceContainerHigh.g, Root.Theme.surfaceContainerHigh.b, 0.65)
+                                                        border.width: 1
+                                                        border.color: pwrMA.containsMouse
+                                                            ? Root.Theme.primary
+                                                            : Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.35)
+                                                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                                                        RowLayout {
+                                                            anchors.centerIn: parent
+                                                            spacing: 6
+
+                                                            Text {
+                                                                text: modelData.icon
+                                                                font.family: Root.Theme.iconFont
+                                                                font.pixelSize: 18
+                                                                color: Root.Theme.primary
+                                                            }
+                                                            Text {
+                                                                text: modelData.label
+                                                                font.family: Root.Theme.fontFamily
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Medium
+                                                                color: Root.Theme.textPrimary
+                                                            }
+                                                        }
+
+                                                        MouseArea {
+                                                            id: pwrMA
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: {
+                                                                sysCmdProc.command = ["powerprofilesctl", "set", modelData.id]
+                                                                sysCmdProc.running = true
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Quick System Toggles & Utilities
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: utilCol.implicitHeight + 32
+                                        radius: 24
+                                        color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.65)
+                                        border.width: 1
+                                        border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.40)
+
+                                        ColumnLayout {
+                                            id: utilCol
+                                            anchors.fill: parent
+                                            anchors.margins: 16
+                                            spacing: 12
+
+                                            Text {
+                                                text: "System Utilities & Toggles"
+                                                font.family: Root.Theme.fontFamily
+                                                font.pixelSize: 15
+                                                font.weight: Font.DemiBold
+                                                color: Root.Theme.textPrimary
+                                            }
+
+                                            GridLayout {
+                                                Layout.fillWidth: true
+                                                columns: 2
+                                                columnSpacing: 10
+                                                rowSpacing: 10
+
+                                                Repeater {
+                                                    model: [
+                                                        { label: "Night Light", icon: "nights_stay", cmd: ["qs", "ipc", "call", "controlcenter", "toggleNightLight"] },
+                                                        { label: "Caffeine", icon: "coffee", cmd: ["qs", "ipc", "call", "controlcenter", "toggleCaffeine"] },
+                                                        { label: "Do Not Disturb", icon: "do_not_disturb_on", cmd: ["qs", "ipc", "call", "controlcenter", "toggleDnd"] },
+                                                        { label: "Reload Hyprland", icon: "refresh", cmd: ["hyprctl", "reload"] },
+                                                        { label: "Display Layout", icon: "monitor", cmd: ["nwg-displays"] },
+                                                        { label: "Audio Mixer", icon: "tune", cmd: ["pavucontrol"] }
+                                                    ]
+
+                                                    Rectangle {
+                                                        Layout.fillWidth: true
+                                                        Layout.preferredHeight: 44
+                                                        radius: height / 2
+                                                        color: utilMA.containsMouse
+                                                            ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22)
+                                                            : Qt.rgba(Root.Theme.surfaceContainerHigh.r, Root.Theme.surfaceContainerHigh.g, Root.Theme.surfaceContainerHigh.b, 0.65)
+                                                        border.width: 1
+                                                        border.color: utilMA.containsMouse
+                                                            ? Root.Theme.primary
+                                                            : Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.35)
+                                                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                                                        RowLayout {
+                                                            anchors.fill: parent
+                                                            anchors.leftMargin: 16
+                                                            anchors.rightMargin: 16
+                                                            spacing: 10
+
+                                                            Text {
+                                                                text: modelData.icon
+                                                                font.family: Root.Theme.iconFont
+                                                                font.pixelSize: 18
+                                                                color: Root.Theme.primary
+                                                            }
+                                                            Text {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.label
+                                                                font.family: Root.Theme.fontFamily
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Medium
+                                                                color: Root.Theme.textPrimary
+                                                                elide: Text.ElideRight
+                                                            }
+                                                        }
+
+                                                        MouseArea {
+                                                            id: utilMA
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: {
+                                                                sysCmdProc.command = modelData.cmd
+                                                                sysCmdProc.running = true
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // 1. Pantalla y Hyprland en vivo
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: hyprCol.implicitHeight + 32
+                                        radius: 24
+                                        color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.65)
+                                        border.width: 1
+                                        border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.40)
+
+                                        ColumnLayout {
+                                            id: hyprCol
+                                            anchors.fill: parent
+                                            anchors.margins: 16
+                                            spacing: 12
+
+                                            Text {
+                                                text: "Display & Hyprland Live"
+                                                font.family: Root.Theme.fontFamily
+                                                font.pixelSize: 15
+                                                font.weight: Font.DemiBold
+                                                color: Root.Theme.textPrimary
+                                            }
+
+                                            // Brightness Slider
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 6
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    Text {
+                                                        text: "Screen Brightness"
+                                                        font.family: Root.Theme.fontFamily
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.Medium
+                                                        color: Root.Theme.textPrimary
+                                                    }
+                                                    Item { Layout.fillWidth: true }
+                                                    Text {
+                                                        text: Math.round(sysBrightSlider.value) + "%"
+                                                        font.family: Root.Theme.fontFamily
+                                                        font.pixelSize: 12
+                                                        font.weight: Font.DemiBold
+                                                        color: Root.Theme.primary
+                                                    }
+                                                }
+
+                                                Slider {
+                                                    id: sysBrightSlider
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: 24
+                                                    from: 5
+                                                    to: 100
+                                                    stepSize: 5
+                                                    value: 75
+                                                    onMoved: {
+                                                        sysCmdProc.command = ["brightnessctl", "set", Math.round(value) + "%"]
+                                                        sysCmdProc.running = true
+                                                    }
+
+                                                    background: Rectangle {
+                                                        x: sysBrightSlider.leftPadding
+                                                        y: sysBrightSlider.topPadding + sysBrightSlider.availableHeight / 2 - height / 2
+                                                        width: sysBrightSlider.availableWidth
+                                                        height: 6
+                                                        radius: 3
+                                                        color: Qt.rgba(255, 255, 255, 0.14)
+
+                                                        Rectangle {
+                                                            width: sysBrightSlider.visualPosition * parent.width
+                                                            height: parent.height
+                                                            radius: 3
+                                                            color: Root.Theme.primary
+                                                        }
+                                                    }
+
+                                                    handle: Rectangle {
+                                                        x: sysBrightSlider.leftPadding + sysBrightSlider.visualPosition * (sysBrightSlider.availableWidth - width)
+                                                        y: sysBrightSlider.topPadding + sysBrightSlider.availableHeight / 2 - height / 2
+                                                        width: 16
+                                                        height: 16
+                                                        radius: 8
+                                                        color: Root.Theme.primary
+                                                        border.width: 2
+                                                        border.color: Root.Theme.panelBg
+                                                    }
+                                                }
+                                            }
+
+                                            // Gaps Slider
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 6
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    Text {
+                                                        text: "Window Gaps"
+                                                        font.family: Root.Theme.fontFamily
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.Medium
+                                                        color: Root.Theme.textPrimary
+                                                    }
+                                                    Item { Layout.fillWidth: true }
+                                                    Text {
+                                                        text: Math.round(sysGapsSlider.value) + " px"
+                                                        font.family: Root.Theme.fontFamily
+                                                        font.pixelSize: 12
+                                                        font.weight: Font.DemiBold
+                                                        color: Root.Theme.primary
+                                                    }
+                                                }
+
+                                                Slider {
+                                                    id: sysGapsSlider
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: 24
+                                                    from: 0
+                                                    to: 20
+                                                    stepSize: 2
+                                                    value: 8
+                                                    onMoved: {
+                                                        var gIn = Math.round(value)
+                                                        var gOut = Math.round(value * 1.6)
+                                                        sysCmdProc.command = ["sh", "-c", "hyprctl keyword general:gaps_in " + gIn + " && hyprctl keyword general:gaps_out " + gOut]
+                                                        sysCmdProc.running = true
+                                                    }
+
+                                                    background: Rectangle {
+                                                        x: sysGapsSlider.leftPadding
+                                                        y: sysGapsSlider.topPadding + sysGapsSlider.availableHeight / 2 - height / 2
+                                                        width: sysGapsSlider.availableWidth
+                                                        height: 6
+                                                        radius: 3
+                                                        color: Qt.rgba(255, 255, 255, 0.14)
+
+                                                        Rectangle {
+                                                            width: sysGapsSlider.visualPosition * parent.width
+                                                            height: parent.height
+                                                            radius: 3
+                                                            color: Root.Theme.primary
+                                                        }
+                                                    }
+
+                                                    handle: Rectangle {
+                                                        x: sysGapsSlider.leftPadding + sysGapsSlider.visualPosition * (sysGapsSlider.availableWidth - width)
+                                                        y: sysGapsSlider.topPadding + sysGapsSlider.availableHeight / 2 - height / 2
+                                                        width: 16
+                                                        height: 16
+                                                        radius: 8
+                                                        color: Root.Theme.primary
+                                                        border.width: 2
+                                                        border.color: Root.Theme.panelBg
+                                                    }
+                                                }
+                                            }
+
+                                            GridLayout {
+                                                Layout.fillWidth: true
+                                                columns: 2
+                                                columnSpacing: 10
+                                                rowSpacing: 10
+
+                                                Repeater {
+                                                    model: [
+                                                        { label: "Toggle Blur", icon: "blur_on", cmd: ["sh", "-c", "hyprctl keyword decoration:blur:enabled $(hyprctl getoption decoration:blur:enabled -j | jq -r 'if .int == 1 then \"false\" else \"true\" end')"] },
+                                                        { label: "Animations", icon: "animation", cmd: ["sh", "-c", "hyprctl keyword animations:enabled $(hyprctl getoption animations:enabled -j | jq -r 'if .int == 1 then \"false\" else \"true\" end')"] }
+                                                    ]
+
+                                                    Rectangle {
+                                                        Layout.fillWidth: true
+                                                        Layout.preferredHeight: 44
+                                                        radius: height / 2
+                                                        color: hyprMA.containsMouse
+                                                            ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22)
+                                                            : Qt.rgba(Root.Theme.surfaceContainerHigh.r, Root.Theme.surfaceContainerHigh.g, Root.Theme.surfaceContainerHigh.b, 0.65)
+                                                        border.width: 1
+                                                        border.color: hyprMA.containsMouse
+                                                            ? Root.Theme.primary
+                                                            : Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.35)
+                                                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                                                        RowLayout {
+                                                            anchors.fill: parent
+                                                            anchors.leftMargin: 16
+                                                            anchors.rightMargin: 16
+                                                            spacing: 10
+
+                                                            Text {
+                                                                text: modelData.icon
+                                                                font.family: Root.Theme.iconFont
+                                                                font.pixelSize: 18
+                                                                color: Root.Theme.primary
+                                                            }
+                                                            Text {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.label
+                                                                font.family: Root.Theme.fontFamily
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Medium
+                                                                color: Root.Theme.textPrimary
+                                                                elide: Text.ElideRight
+                                                            }
+                                                        }
+
+                                                        MouseArea {
+                                                            id: hyprMA
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: {
+                                                                sysCmdProc.command = modelData.cmd
+                                                                sysCmdProc.running = true
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // 2. Servicios y Audio & 3. Mantenimiento Rápido
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: maintCol.implicitHeight + 32
+                                        radius: 24
+                                        color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.65)
+                                        border.width: 1
+                                        border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.40)
+
+                                        ColumnLayout {
+                                            id: maintCol
+                                            anchors.fill: parent
+                                            anchors.margins: 16
+                                            spacing: 12
+
+                                            Text {
+                                                text: "Services & Maintenance"
+                                                font.family: Root.Theme.fontFamily
+                                                font.pixelSize: 15
+                                                font.weight: Font.DemiBold
+                                                color: Root.Theme.textPrimary
+                                            }
+
+                                            GridLayout {
+                                                Layout.fillWidth: true
+                                                columns: 2
+                                                columnSpacing: 10
+                                                rowSpacing: 10
+
+                                                Repeater {
+                                                    model: [
+                                                        { label: "Restart PipeWire", icon: "graphic_eq", cmd: ["systemctl", "--user", "restart", "pipewire", "wireplumber"] },
+                                                        { label: "Restart Waybar", icon: "web_asset", cmd: ["sh", "-c", "pkill waybar; waybar &"] },
+                                                        { label: "Wipe Clipboard History", icon: "delete_sweep", cmd: ["cliphist", "wipe"] },
+                                                        { label: "Clear Thumbnail Cache", icon: "cleaning_services", cmd: ["sh", "-c", "rm -rf ~/.cache/thumbnails/*"] }
+                                                    ]
+
+                                                    Rectangle {
+                                                        Layout.fillWidth: true
+                                                        Layout.preferredHeight: 44
+                                                        radius: height / 2
+                                                        color: maintMA.containsMouse
+                                                            ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22)
+                                                            : Qt.rgba(Root.Theme.surfaceContainerHigh.r, Root.Theme.surfaceContainerHigh.g, Root.Theme.surfaceContainerHigh.b, 0.65)
+                                                        border.width: 1
+                                                        border.color: maintMA.containsMouse
+                                                            ? Root.Theme.primary
+                                                            : Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.35)
+                                                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                                                        RowLayout {
+                                                            anchors.fill: parent
+                                                            anchors.leftMargin: 16
+                                                            anchors.rightMargin: 16
+                                                            spacing: 10
+
+                                                            Text {
+                                                                text: modelData.icon
+                                                                font.family: Root.Theme.iconFont
+                                                                font.pixelSize: 18
+                                                                color: Root.Theme.primary
+                                                            }
+                                                            Text {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.label
+                                                                font.family: Root.Theme.fontFamily
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Medium
+                                                                color: Root.Theme.textPrimary
+                                                                elide: Text.ElideRight
+                                                            }
+                                                        }
+
+                                                        MouseArea {
+                                                            id: maintMA
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: {
+                                                                sysCmdProc.command = modelData.cmd
+                                                                sysCmdProc.running = true
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                     }
                                 }
                             }

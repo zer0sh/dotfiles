@@ -83,11 +83,14 @@ PanelWindow {
                     spacing: 10
 
                     Rectangle {
-                        width: 32
-                        height: 32
-                        radius: 9
+                        width: 34
+                        height: 34
+                        radius: 17
                         color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g,
-                                       Root.Theme.primary.b, 0.18)
+                                       Root.Theme.primary.b, 0.16)
+                        border.width: 1
+                        border.color: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g,
+                                              Root.Theme.primary.b, 0.35)
                         Layout.alignment: Qt.AlignVCenter
 
                         Text {

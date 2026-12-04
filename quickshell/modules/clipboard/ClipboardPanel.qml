@@ -130,17 +130,17 @@ Scope {
             // ── Search Input (Header Extra) ────────────────────────
             headerExtra: Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 38
+                Layout.preferredHeight: 42
                 Layout.leftMargin: Root.Theme.paddingLarge
                 Layout.rightMargin: Root.Theme.paddingLarge
-                Layout.topMargin: 2
+                Layout.topMargin: 4
                 Layout.bottomMargin: 8
-                radius: 12
-                color: Root.Theme.surfaceContainer
+                radius: height / 2
+                color: Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.65)
                 border.width: searchInput.activeFocus ? 1.5 : 1
                 border.color: searchInput.activeFocus
                     ? Root.Theme.primary
-                    : Qt.rgba(255, 255, 255, 0.08)
+                    : Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.40)
 
                 Behavior on border.color { ColorAnimation { duration: 150 } }
 

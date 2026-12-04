@@ -19,13 +19,13 @@ QtObject {
         function reload(): void {
             themeReadProc.running = true
             accentReadProc.running = true
-            Local.MatugenPalette.readPalette()
+            Local.MatugenPalette.reload()
         }
         function setTheme(name: string): void {
             if (name && name !== "") {
                 console.log("[Theme.qml] IPC setTheme:", name)
                 themeSingleton.currentTheme = name
-                Local.MatugenPalette.readPalette()
+                Local.MatugenPalette.reload()
             }
         }
     }
@@ -128,6 +128,19 @@ QtObject {
             toggleOff: "#35353C", connected: "#B8FF6A", error: "#FF4D8D",
             secondaryContainer: "#08302A", textOnSecondaryContainer: "#EDEDF2",
             shelfBg: "#0A0A0C"
+        },
+        "alien": {
+            name: "Alien",
+            panelBg: "#050510", panelBorder: "#1a0a2e", surface: "#0c0c1d",
+            surfaceContainer: "#1a1a2e", surfaceContainerHigh: "#2a2a4e", surfaceBright: "#2a2a4e",
+            primary: "#FF00FF", primaryContainer: "#2a003e", onPrimaryContainer: "#FFD5E1",
+            tileActive: "#FF00FF", tileActiveText: "#2F295F",
+            tileInactive: "#2a2a4e", tileInactiveText: "#FFD5E1",
+            sliderTrack: "#2a2a4e", sliderActiveTrack: "#FF00FF", sliderThumb: "#FF00FF",
+            textPrimary: "#FFD5E1", textSecondary: "#885599",
+            toggleOff: "#331122", connected: "#00FFFF", error: "#FF00FF",
+            secondaryContainer: "#1a002e", textOnSecondaryContainer: "#FFD5E1",
+            shelfBg: "#050510"
         },
         "matugen": {
             name: "Wallpaper (Matugen)",

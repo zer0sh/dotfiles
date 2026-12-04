@@ -40,6 +40,13 @@ Scope {
 
     function resolveIcon(iconName) {
         if (!iconName) return "";
+        var lower = iconName.toLowerCase();
+        if (lower === "zen" || lower === "zen-browser" || lower === "zen-alpha" || lower === "zen-beta") {
+            return "file:///usr/share/icons/Papirus/64x64/apps/zen-browser.svg";
+        }
+        if (lower === "spotify" || lower === "spotify-client" || lower === "com.spotify.client") {
+            return "file:///usr/share/icons/Papirus/64x64/apps/spotify.svg";
+        }
         if (iconName.startsWith("/")) return "file://" + iconName;
         var p = iconCache[iconName];
         if (p) return "file://" + p;
@@ -619,6 +626,7 @@ Scope {
 
     // ── MPRIS Music Player State ────────────────────────────────
     property MprisPlayer _mprisPlayer: null
+    property real _liveMusicPos: 0.0
 
     function _refreshMpris() {
         var list = Mpris.players ? Mpris.players.values : null;
@@ -636,11 +644,67 @@ Scope {
         _mprisPlayer = list[0];
     }
 
+    Process {
+        id: mprisPosProc
+        command: ["playerctl", "position"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var val = parseFloat(text.trim());
+                if (!isNaN(val) && val >= 0) {
+                    launcher._liveMusicPos = val;
+                }
+            }
+        }
+    }
+
+    readonly property int _waveStepMs: (_mprisPlayer && _mprisPlayer.length > 0)
+        ? Math.max(1000, Math.min(15000, Math.round((_mprisPlayer.length * 1000) / Math.max(1, waveRow.barCount))))
+        : 2000
+    property int _elapsedSinceSyncMs: 0
+
+    on_MprisPlayerChanged: {
+        _liveMusicPos = (_mprisPlayer && _mprisPlayer.position >= 0) ? _mprisPlayer.position : 0.0;
+        _elapsedSinceSyncMs = 0;
+        if (launcher.panelVisible && launcher.currentMode === "music" && _mprisPlayer && !mprisPosProc.running) {
+            mprisPosProc.running = true;
+        }
+    }
+
+    Connections {
+        target: launcher._mprisPlayer
+        function onPostTrackChanged() {
+            launcher._elapsedSinceSyncMs = 0;
+            if (launcher.panelVisible && launcher.currentMode === "music" && !mprisPosProc.running) {
+                mprisPosProc.running = true;
+            }
+        }
+        function onPlaybackStateChanged() {
+            launcher._elapsedSinceSyncMs = 0;
+            if (launcher.panelVisible && launcher.currentMode === "music" && !mprisPosProc.running) {
+                mprisPosProc.running = true;
+            }
+        }
+    }
+
     Timer {
-        interval: 1200
+        interval: 1000
         running: launcher.panelVisible && launcher.currentMode === "music"
+        triggeredOnStart: true
         repeat: true
-        onTriggered: launcher._refreshMpris()
+        onTriggered: {
+            launcher._refreshMpris();
+            if (launcher._mprisPlayer) {
+                var playing = launcher._mprisPlayer.isPlaying || launcher._mprisPlayer.playbackState === MprisPlaybackState.Playing;
+                if (playing && launcher._liveMusicPos < launcher._mprisPlayer.length) {
+                    launcher._liveMusicPos = Math.min(launcher._mprisPlayer.length, launcher._liveMusicPos + 1);
+                }
+                launcher._elapsedSinceSyncMs += 1000;
+                if (launcher._elapsedSinceSyncMs >= launcher._waveStepMs && !mprisPosProc.running) {
+                    launcher._elapsedSinceSyncMs = 0;
+                    mprisPosProc.running = true;
+                }
+            }
+        }
     }
 
     function formatTime(sec) {
@@ -1131,7 +1195,7 @@ Scope {
                     id: launcherCardBg
                     anchors.fill: parent
                     radius: 28
-                    color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.90)
+                    color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.78)
                     border.width: 1.5
                     border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.60)
                 }
@@ -1152,7 +1216,7 @@ Scope {
                     height: {
                         if (launcher.currentMode === "wallpaper" || launcher.currentMode === "shader" || launcher.currentMode === "gadgets") return 400;
                         if (launcher.currentMode === "theme") return (launcher.isMatugenSelected || launcher.isCustomSelected) ? 440 : 400;
-                        if (launcher.currentMode === "music") return 185;
+                        if (launcher.currentMode === "music") return 208;
                         if (launcher.currentMode === "actions") {
                             var actCount = launcher.filteredActions.length;
                             if (actCount === 0) return 130;
@@ -1183,7 +1247,9 @@ Scope {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: searchContainer.visible ? searchContainer.top : parent.bottom
-                    anchors.margins: 16
+                    anchors.topMargin: 16
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
                     anchors.bottomMargin: searchContainer.visible ? 6 : 16
                     clip: true
 
@@ -2201,36 +2267,22 @@ Scope {
                             spacing: 18
                             visible: launcher._mprisPlayer !== null
 
-                            // Portada del Álbum
-                            Rectangle {
+                            // Portada Circular del Álbum
+                            Root.CircularArt {
                                 Layout.preferredWidth: 140
                                 Layout.preferredHeight: 140
-                                radius: 18
-                                clip: true
-                                color: launcher._mprisPlayer && launcher._mprisPlayer.trackArtUrl !== ""
-                                    ? "transparent"
-                                    : Root.Theme.surfaceContainerHigh
-                                border.width: 1.5
-                                border.color: Root.Theme.primary
-
-                                Image {
-                                    anchors.fill: parent
-                                    source: launcher._mprisPlayer ? launcher._mprisPlayer.trackArtUrl : ""
-                                    fillMode: Image.PreserveAspectCrop
-                                }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "󰎆"
-                                    font.family: Root.Theme.fontFamily
-                                    font.pixelSize: 40
-                                    color: Root.Theme.textSecondary
-                                    visible: !launcher._mprisPlayer || launcher._mprisPlayer.trackArtUrl === ""
-                                }
+                                sourceUrl: launcher._mprisPlayer ? launcher._mprisPlayer.trackArtUrl : ""
+                                fallbackIcon: "󰎆"
+                                fallbackFont: Root.Theme.fontFamily
+                                fallbackPixelSize: 40
+                                fallbackColor: Root.Theme.textSecondary
+                                backgroundColor: Root.Theme.surfaceContainerHigh
+                                borderWidth: 1.5
+                                borderColor: Root.Theme.primary
 
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: parent.radius
+                                    radius: width / 2
                                     color: Qt.rgba(0, 0, 0, 0.35)
                                     opacity: artHover.containsMouse ? 1.0 : 0.0
                                     Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -2372,21 +2424,56 @@ Scope {
                                     Layout.fillWidth: true
                                     spacing: 3
 
-                                    Rectangle {
+                                    Item {
                                         id: progressTrack
                                         Layout.fillWidth: true
-                                        height: 5
-                                        radius: 3
-                                        color: Qt.rgba(255, 255, 255, 0.12)
+                                        height: 22
 
-                                        Rectangle {
-                                            anchors.top: parent.top
-                                            anchors.bottom: parent.bottom
-                                            anchors.left: parent.left
-                                            width: parent.width * (launcher._mprisPlayer && launcher._mprisPlayer.length > 0 ? Math.min(launcher._mprisPlayer.position / launcher._mprisPlayer.length, 1.0) : 0)
-                                            radius: parent.radius
-                                            color: Root.Theme.primary
-                                            Behavior on width { NumberAnimation { duration: 150 } }
+                                        property real effectivePos: launcher._liveMusicPos > 0 ? launcher._liveMusicPos : (launcher._mprisPlayer ? launcher._mprisPlayer.position : 0)
+                                        property real progress: (launcher._mprisPlayer && launcher._mprisPlayer.length > 0)
+                                            ? Math.min(Math.max(effectivePos / launcher._mprisPlayer.length, 0.0), 1.0)
+                                            : 0.0
+                                        property bool isPlaying: launcher._mprisPlayer && (launcher._mprisPlayer.isPlaying || launcher._mprisPlayer.playbackState === MprisPlaybackState.Playing)
+                                        property real wavePhase: 0.0
+
+                                        NumberAnimation on wavePhase {
+                                            running: progressTrack.isPlaying && launcher.panelVisible && launcher.currentMode === "music"
+                                            from: 0
+                                            to: Math.PI * 2
+                                            duration: 1400
+                                            loops: Animation.Infinite
+                                        }
+
+                                        Row {
+                                            id: waveRow
+                                            anchors.centerIn: parent
+                                            width: parent.width
+                                            height: parent.height
+                                            spacing: 3
+
+                                            readonly property int barCount: Math.max(12, Math.floor((width + spacing) / (3 + spacing)))
+
+                                            Repeater {
+                                                model: waveRow.barCount
+
+                                                Rectangle {
+                                                    required property int index
+                                                    readonly property real frac: waveRow.barCount > 1 ? index / (waveRow.barCount - 1) : 0
+                                                    readonly property bool played: frac <= progressTrack.progress
+                                                    readonly property real baseAmp: 0.32 + 0.52 * Math.abs(Math.sin(index * 1.37 + 0.5) * Math.cos(index * 0.63))
+                                                    readonly property real animAmp: progressTrack.isPlaying
+                                                        ? (0.18 * Math.sin(progressTrack.wavePhase + index * 0.75))
+                                                        : 0.0
+
+                                                    width: 3
+                                                    height: Math.max(4, Math.min(progressTrack.height, progressTrack.height * (baseAmp + animAmp)))
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    radius: 1.5
+                                                    color: played ? Root.Theme.primary : Qt.rgba(255, 255, 255, 0.18)
+
+                                                    Behavior on color { ColorAnimation { duration: 120 } }
+                                                }
+                                            }
                                         }
 
                                         MouseArea {
@@ -2395,7 +2482,9 @@ Scope {
                                             onClicked: function(mouse) {
                                                 if (launcher._mprisPlayer && launcher._mprisPlayer.length > 0 && launcher._mprisPlayer.canSeek) {
                                                     var frac = Math.max(0, Math.min(1, mouse.x / width));
-                                                    launcher._mprisPlayer.position = frac * launcher._mprisPlayer.length;
+                                                    var targetPos = frac * launcher._mprisPlayer.length;
+                                                    launcher._mprisPlayer.position = targetPos;
+                                                    launcher._liveMusicPos = targetPos;
                                                 }
                                             }
                                         }
@@ -2407,7 +2496,7 @@ Scope {
                                         visible: launcher._mprisPlayer && launcher._mprisPlayer.length > 0
 
                                         Text {
-                                            text: launcher.formatTime(launcher._mprisPlayer ? launcher._mprisPlayer.position : 0)
+                                            text: launcher.formatTime(progressTrack.effectivePos)
                                             font.family: Root.Theme.fontFamily
                                             font.pixelSize: 11
                                             color: Root.Theme.textSecondary
@@ -2463,9 +2552,9 @@ Scope {
 
                                         Text {
                                             anchors.centerIn: parent
-                                            text: launcher._mprisPlayer && launcher._mprisPlayer.playbackState === MprisPlaybackState.Playing ? "󰏤" : "󰐊"
-                                            font.family: Root.Theme.fontFamily
-                                            font.pixelSize: 20
+                                            text: launcher._mprisPlayer && (launcher._mprisPlayer.isPlaying || launcher._mprisPlayer.playbackState === MprisPlaybackState.Playing) ? "pause" : "play_arrow"
+                                            font.family: Root.Theme.iconFont
+                                            font.pixelSize: 24
                                             color: Root.Theme.tileActiveText
                                         }
 
@@ -2560,8 +2649,8 @@ Scope {
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
                     anchors.bottomMargin: visible ? 14 : 0
                     height: visible ? 52 : 0
 
