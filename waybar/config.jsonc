@@ -123,8 +123,8 @@
     "tooltip": false
   },
   "tray": {
-    "icon-size": 14,
-    "spacing": 8
+    "icon-size": 16,
+    "spacing": 12
   },
   "network": {
     "format-icons": [
