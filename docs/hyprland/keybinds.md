@@ -11,7 +11,7 @@ All keybindings are centralized in [`binds.conf`](file:///home/zero/.config/hypr
 | `SUPER + Enter` | Open terminal | [`$terminal` (kitty)](../terminals/kitty.md) |
 | `SUPER + SHIFT + Enter` | Open floating terminal | `[float] $terminal` |
 | `SUPER + E` | Open file manager | `nautilus` |
-| `SUPER + Space` | Application launcher | `scripts/toggle-menu` ([Wofi Launcher](../apps/wofi.md)) |
+| `SUPER + Space` | Application launcher | `scripts/toggle-menu` ([Quickshell Launcher](../quickshell/launcher.md)) |
 | `SUPER + Q` | Close active window | `killactive` |
 | `SUPER + SHIFT + R` | Reload Hyprland config | `hyprctl reload` |
 | `SUPER + L` | Lock screen | [`hyprlock`](hyprlock.md) |
@@ -37,8 +37,8 @@ All keybindings are centralized in [`binds.conf`](file:///home/zero/.config/hypr
 
 | Shortcut | Action | IPC Command | Reference |
 | :--- | :--- | :--- | :--- |
-| `SUPER + Tab` | Workspace overview / Next window | `quickshell ipc call overview next` | [Workspace Overview](../quickshell/overview.md) |
-| `SUPER + SHIFT + Tab` | Workspace overview / Previous window | `quickshell ipc call overview prev` | [Workspace Overview](../quickshell/overview.md) |
+| `SUPER + Tab` | Application switcher (next window) | `qs ipc call appswitcher next` | [Control Center](../quickshell/index.md) |
+| `SUPER + SHIFT + Tab` | Application switcher (previous window) | `qs ipc call appswitcher prev` | [Control Center](../quickshell/index.md) |
 | `CTRL + ALT + Del` | Power menu | `quickshell ipc call powermenu toggle` | [Control Center](../quickshell/index.md) |
 | `SUPER + W` | Wallpaper picker | `quickshell ipc call wallpaper toggle` | [Wallpaper Engine](../quickshell/wallpapers.md) |
 | `SUPER + V` | Clipboard history | `quickshell ipc call clipboard toggle` | [Clipboard Manager](../quickshell/clipboard.md) |
@@ -66,7 +66,7 @@ All keybindings are centralized in [`binds.conf`](file:///home/zero/.config/hypr
 * [Hyprland Architecture](index.md): Modular setup, display configuration, and startup daemons.
 * [GLSL Screen Shaders](shaders.md): Detailed visual descriptions of all compositor color filters.
 * [Screen Locking & Idle](hyprlock.md): Hyprlock security, PAM authentication, and Hypridle power states.
-* [Wofi Application Launcher](../apps/wofi.md): Material Design 3 launcher presets and customization.
+* [Quickshell Application Launcher](../quickshell/launcher.md): Unified floating app launcher, modes, and mini music player.
 * [Kitty Terminal](../terminals/kitty.md): Default terminal emulator, font choice, and palette reload.
 * [Alacritty Terminal](../terminals/alacritty.md): Secondary terminal emulator sharing the same visual settings.
 * [Quickshell Overview](../quickshell/index.md): Desktop control center and reactive Wayland widgets.

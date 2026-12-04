@@ -1,6 +1,30 @@
 # System Settings & Weather Geolocation
 
-The Quickshell System Settings hub (`quickshell:settings`) is a Wayland-native configuration modal dialog. It unifies user profile management, system telemetry, automated idle locking, and real-time weather geolocation with live geocoding autocompletion into a Material Design 3 interface.
+The Quickshell System Settings hub (`quickshell:settings`) is a Wayland-native floating modal dialog. It unifies user profile management, theme & palette presets, live system & display controls, automated idle locking, real-time weather geolocation, and system telemetry into a symmetrical Material Design 3 interface.
+
+![System Settings & Controls](../assets/images/quickshell/settings.png)
+
+### Key Sections & Live System Controls
+
+* **Profile:** Display name and avatar (`~/.face`) customization.
+* **Theme & Style:** Matugen dynamic palette engine, wallpaper extraction, and theme presets.
+* **System (`System & Controls`):** Full system control panel featuring:
+  * **Power Profile:** Direct switching between `Performance`, `Balanced`, and `Power Saver` via `powerprofilesctl`.
+  * **System Utilities & Toggles:** Quick pills for `Night Light`, `Caffeine`, `Do Not Disturb`, `Reload Hyprland`, `Display Layout` (`nwg-displays`), and `Audio Mixer` (`pavucontrol`).
+  * **Display & Hyprland Live:** Interactive sliders for **Screen Brightness** (`5%`–`100%`) and **Window Gaps** (`0px`–`20px`), plus live blur and animation toggles.
+  * **Services & Maintenance:** One-click restarts for `PipeWire / WirePlumber` and `Waybar`, plus clipboard (`cliphist wipe`) and thumbnail cache cleanup.
+* **Lock Screen:** Screen lock timeout presets, custom slider, and manual lock triggers (`hypridle` / `hyprlock`).
+* **Weather & Location:** Open-Meteo geocoding autocompletion and custom display label.
+* **About:** Real-time CPU, RAM, OS, kernel, and package specifications.
+
+### IPC Interface (`settings`)
+
+```bash
+qs ipc call settings open
+qs ipc call settings openSection "system"
+qs ipc call settings toggle
+qs ipc call settings close
+```
 
 ---
 

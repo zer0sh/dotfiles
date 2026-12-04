@@ -1,25 +1,23 @@
 # Desktop Notifications & Toast Architecture
 
-Quickshell implements a native notification daemon and floating toast presentation layer. Toasts emerge fluidly from beneath the Waybar top shelf using hardware-accelerated shapes, continuous accent borders, and dynamic queue transitions.
+Quickshell implements a native notification daemon (`NotificationService.qml`), a floating toast presentation layer (`NotificationToastLayer.qml`), and a unified top-right notification drawer (`NotificationCenter.qml` built on `BaseDrawerPanel.qml`).
 
 ---
 
 ## Visual Reference
 
-![Notification Toasts](../assets/images/quickshell/notifications-toast.png)
+![Notifications Drawer](../assets/images/quickshell/notifications-toast.png)
 
 ---
 
 ## Design Parameters and Dynamics
 
-All floating notification toasts follow a strict geometry and motion contract:
+All floating notification cards and drawers follow a unified floating geometry contract:
 
-1. **Dynamic Island Integration with Waybar:**
-   * **Placement:** Anchored to the top of the monitor and centered horizontally (`anchors.top: true`, `anchors.horizontalCenter: parent.horizontalCenter`).
-   * **Top Anchor:** Directly docked beneath Waybar (`topMargin: Root.Theme.shelfHeight`, 36 px) with zero dead space.
-   * **Unified Shape & Continuous Accent Border:** Integrated into a unified `QtQuick.Shapes` geometry (`layer.enabled: true`, 4x multi-sampling) combining both 28 px concave shoulder fillets and the body into a seamless canvas. A continuous 2 px accent border (`strokeWidth: 2`, `strokeColor: Root.Theme.primary`, or `Root.Theme.error` on critical urgency) traces the left concave arc, down the flank, across the rounded base, and up the right concave arc while remaining cleanly open along the Waybar interface.
-   * **Corner Radii:** Square top edge matching Waybar's bottom shelf and generously rounded bottom corners (`radius: 28`).
-   * **Surface Finish:** Clean obsidian glass surface with exact opacity and color parity (`Qt.rgba(panelBg.r, panelBg.g, panelBg.b, 0.85)`). The top toast, Control Center, and media panels share this unified continuous border without interior seam lines or hover overlays.
+1. **Floating Cards & Top-Right Drawer:**
+   * **Notification Toasts (`NotificationPopup.qml`):** Independent floating rounded cards (`radius: 24`, `border.width: 1.5`) stacked cleanly beneath Waybar (`topMargin: Root.Theme.shelfHeight + 14`) without concave shoulders.
+   * **Notification Center (`NotificationCenter.qml`):** Top-right floating drawer (`BaseDrawerPanel`, `radius: 24`, `topMargin: shelfHeight + 14`, `rightMargin: 16`) with unified header, item count, and "Clear all" capsule button.
+   * **Surface Finish:** Translucent dark glass (`Root.Theme.panelBg`) with semantic borders (`Root.Theme.panelBorder` normally, `Root.Theme.error` on critical urgency).
 2. **Theming:** Colors, translucency, and accents are rendered dynamically using [Matugen Dynamic Palette Tokens](../apps/matugen.md#core-color-roles) (`_shelfBgColor`, `primary`, `textPrimary`, `textSecondary`).
 3. **Entrance Animation (Emergence from Waybar):**
    * Encapsulated within a clipped viewport (`clip: true`) so notifications physically slide out from beneath Waybar.

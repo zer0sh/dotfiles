@@ -19,7 +19,6 @@ Wallpaper Image (.png / .jpg)
           v  (processes ~/.config/matugen/templates/)
 ~/.config/themes/current/
    ├── alacritty.toml  --> read by ~/.config/alacritty/alacritty.toml
-   ├── wofi.css        --> imported by ~/.config/wofi/style.css
    ├── waybar.css      --> imported by ~/.config/waybar/colors.css
    ├── kitty.conf      --> included by ~/.config/kitty/kitty.conf
    ├── hyprland.conf   --> sourced by Hyprland for active/inactive borders
@@ -61,10 +60,6 @@ source_color_index = 0
 [templates.waybar]
 input_path = "~/.config/matugen/templates/waybar.css"
 output_path = "~/.config/themes/current/waybar.css"
-
-[templates.wofi]
-input_path = "~/.config/matugen/templates/wofi.css"
-output_path = "~/.config/themes/current/wofi.css"
 
 [templates.kitty]
 input_path = "~/.config/matugen/templates/kitty.conf"
@@ -148,9 +143,8 @@ and the [documentation site](https://iniox.github.io/).
 
 | Target Application | Destination File | Consumed Tokens | Reload Method |
 | :--- | :--- | :--- | :--- |
-| **[Quickshell](../quickshell/index.md)** | `themes/current/palette.json` | Surfaces, containers, primary accents, semantic states | Automatic filesystem watcher / panel restart |
+| **[Quickshell](../quickshell/index.md)** | `themes/current/palette.json` | Surfaces, containers, primary accents, semantic states | `MatugenPalette.qml` (`fileReader.reload()` on `onFileChanged` and `Theme.qml` IPC `reload`/`setTheme`) |
 | **[Waybar](waybar.md)** | `themes/current/waybar.css` | Background, text, accent, warning, critical, charging | `pkill -SIGUSR2 waybar` |
-| **[Wofi](wofi.md)** | `themes/current/wofi.css` | Panel backdrop, input field, text, selection, outline | Next instance invocation |
 | **[Alacritty](../terminals/alacritty.md)** | `themes/current/alacritty.toml` | Normal, bright, primary, cursor, and selection colors | Automatic live reload |
 | **[Kitty](../terminals/kitty.md)** | `themes/current/kitty.conf` | ANSI 16 palette, extended 256-color range, URL color, tab bar, borders, marks | `post_hook`: `pkill -SIGUSR1 kitty` (live reload) |
 | **[Hyprland](../hyprland/index.md)** | `themes/current/hyprland.conf` | `col.active_border`, `col.inactive_border` | `hyprctl reload` or `hyprctl keyword` |
@@ -607,7 +601,6 @@ Transición Temas Manuales (apply-theme.sh):
 * [Hyprlock Screen Locker](../hyprland/hyprlock.md): Lockscreen surfaces and authentication colors.
 * [Quickshell Control Center](../quickshell/index.md): Real-time wallpaper selector and QML theme integration.
 * [Waybar Status Bar](waybar.md): Top status bar stylesheet imports and live reload signals.
-* [Wofi Application Launcher](wofi.md): Material Design 3 launcher CSS imports.
 * [Alacritty Terminal](../terminals/alacritty.md): Live terminal palette reload configuration.
 * [Fastfetch Telemetry](fastfetch.md): Hardware display with terminal palette swatches.
 * [Steam Client Theming](steam.md): Dynamic Adwaita-for-Steam custom stylesheet and post-hook injection.

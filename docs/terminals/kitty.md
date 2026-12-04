@@ -74,8 +74,12 @@ shell_integration no-cursor
 
 * `SUPER + Return` launches kitty through the `$terminal` variable defined in `~/.config/hypr/variables.conf`.
 * Helper scripts such as `hypr/scripts/sudo-launcher` also spawn kitty directly.
-* [Wofi](../apps/wofi.md) launches `.desktop` entries requiring a terminal through `term=kitty`.
+* [Quickshell Application Launcher](../quickshell/launcher.md) launches `.desktop` entries requiring a terminal.
 * `Ctrl + Shift + F5` reloads the kitty configuration manually.
+* **Clipboard & Process Interrupt:**
+  * `Ctrl + C`: Copies selected text to the clipboard (`copy_to_clipboard`) without sending `SIGINT` to the running process.
+  * `Ctrl + V`: Pastes from the clipboard (`paste_from_clipboard`).
+  * `Ctrl + Shift + C`: Sends `SIGINT` (`send_text all \x03`) to interrupt/stop the running process.
 
 ---
 
@@ -85,4 +89,4 @@ shell_integration no-cursor
 * [Zsh Shell Configuration](zsh.md): Default login shell environment, lightweight plugins, and custom prompt styles.
 * [Matugen Theming Engine](../apps/matugen.md): Dynamic generation of `kitty.conf` color tables and the `SIGUSR1` reload hook.
 * [Hyprland Architecture](../hyprland/index.md): `$terminal` variable, compositor blur, and window rules.
-* [Wofi Application Launcher](../apps/wofi.md): Menu runner used to launch kitty instances.
+* [Quickshell Application Launcher](../quickshell/launcher.md): Unified desktop launcher used to launch applications.

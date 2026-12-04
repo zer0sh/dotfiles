@@ -89,8 +89,8 @@ Typing `/gadgets `, `/widgets `, or invoking `qs ipc call launcher gadgets`:
 ### 5. Unified MPRIS Music Player Mode (`/music`)
 Typing `/music `, `>music `, or pressing `SUPER + M` (`qs ipc call miniplayer toggle`):
 * **Non-Modal Passthrough Surface:** Modal screen dimming is disabled (`dimBg.visible: false`) and keyboard grabs are relinquished (`WlrKeyboardFocus.None`), permitting full desktop interaction while music is open.
-* **Input Region Masking:** Mouse events are restricted to the player card and fillets via `mask: Region { item: musicRegionItem }`. Clicks on empty screen space reach the underlying desktop windows.
-* **MPRIS Controls:** Album art (140x140 px) with hover focus, track title, artist info, interactive seek bar, and transport controls (Previous, Play/Pause, Next).
+* **Input Region Masking:** Mouse events are restricted to the floating card via `mask: Region { item: musicRegionItem }`. Clicks on empty screen space reach the underlying desktop windows.
+* **MPRIS Controls:** Album art (140x140 px), track title, artist info, an animated irregular waveform progress bar (`waveRow` — running `NumberAnimation` only when `isPlaying && panelVisible`, zero background polling), and Material Symbols transport controls (`Previous`, `Play/Pause`, `Next`).
 
 ---
 
@@ -125,7 +125,7 @@ qs ipc call launcher activate
 
 ### Hyprland Integration (`~/.config/hypr/binds.conf`)
 
-* `SUPER + Space`: Launches `~/.config/hypr/scripts/toggle-menu`, calling `qs ipc call launcher toggle` with Wofi as fallback.
+* `SUPER + Space`: Launches `~/.config/hypr/scripts/toggle-menu`, toggling Quickshell's launcher via `qs ipc call launcher toggle`.
 * `SUPER + M`: Toggles the unified music player via `qs ipc call miniplayer toggle`.
 * `SUPER + W`: Opens the wallpaper carousel via `qs ipc call launcher wallpaper`.
 

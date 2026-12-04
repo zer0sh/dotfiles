@@ -48,14 +48,18 @@ italic = { family = "BlexMono Nerd Font", style = "Bold Italic" }
 
 * **Padding:** Configured to `15 x 15` px to ensure clean breathing room between terminal text and [Hyprland window borders](../hyprland/index.md).
 * **Opacity:** `0.92`, providing subtle background transparency that blends with Hyprland dual-layer blur while maintaining high contrast and readability.
-* **Font:** `BlexMono Nerd Font` (Bold weight) for crisp glyph rendering and comprehensive icon support, matching [Wofi Launcher](../apps/wofi.md).
+* **Font:** `BlexMono Nerd Font` (Bold weight) for crisp glyph rendering and comprehensive icon support.
 
 ---
 
 ## Associated Keybindings
 
 * No default keybinding: `SUPER + Return` launches the default terminal ([Kitty Terminal](kitty.md), see the [Hyprland Keybindings Catalog](../hyprland/keybinds.md)).
-* Launch Alacritty from the [Wofi Application Launcher](../apps/wofi.md) or from scripts such as `hypr/scripts/sudo-launcher`.
+* Launch Alacritty from the [Quickshell Application Launcher](../quickshell/launcher.md) or via terminal scripts.
+* **Clipboard & Process Interrupt (`[keyboard]`):**
+  * `Ctrl + C`: Copies selected text to the clipboard (`action = "Copy"`) without sending `SIGINT` to the running process.
+  * `Ctrl + V`: Pastes from the clipboard (`action = "Paste"`).
+  * `Ctrl + Shift + C`: Sends `SIGINT` (`chars = "\u0003"`) to interrupt/stop the running process.
 
 ---
 
@@ -67,4 +71,4 @@ italic = { family = "BlexMono Nerd Font", style = "Bold Italic" }
 * [Hyprland Keybindings Catalog](../hyprland/keybinds.md): Global hotkeys for spawning and navigating terminal windows.
 * [Hyprland Architecture](../hyprland/index.md): Compositor blur, window decorations, and window rules.
 * [Fastfetch Telemetry](../apps/fastfetch.md): Terminal hardware and system telemetry banner.
-* [Wofi Application Launcher](../apps/wofi.md): Menu runner sharing typography and visual guidelines.
+* [Quickshell Application Launcher](../quickshell/launcher.md): Unified desktop launcher and runner.

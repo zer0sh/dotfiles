@@ -59,7 +59,6 @@ nav:
           - Screen Locking & Idle: hyprland/hyprlock.md
       - Quickshell:
           - Control Center: quickshell/index.md
-          - Workspace Overview: quickshell/overview.md
           - Notifications: quickshell/notifications.md
           - On-Screen Display (OSD): quickshell/osd.md
           - Application Launcher: quickshell/launcher.md
@@ -70,7 +69,6 @@ nav:
           - System Settings & Weather: quickshell/settings.md
       - Bar & Menus:
           - Waybar: apps/waybar.md
-          - Wofi: apps/wofi.md
   - Theming & Design:
       - Matugen & Colors: apps/matugen.md
   - Applications:

@@ -73,15 +73,16 @@ Explore the complete modular guide:
     * [On-Screen Display (OSD)](quickshell/osd.md)
     * [Application Launcher](quickshell/launcher.md)
     * [Wallpaper Engine](quickshell/wallpapers.md)
+    * [System Settings & Controls](quickshell/settings.md)
+    * [Keyboard Shortcuts](quickshell/shortcuts-overlay.md)
 
--   :material-rocket-launch-outline:{ .lg .middle } **Launchers & Styling Engine**
+-   :material-rocket-launch-outline:{ .lg .middle } **Bar & Styling Engine**
 
     ---
 
-    Application execution, dynamic color palette generation, and telemetry displays.
+    Status bar, dynamic color palette generation, and telemetry displays.
 
     * [Waybar Status Bar](apps/waybar.md)
-    * [Wofi M3 Launcher](apps/wofi.md)
     * [Matugen Theming Engine](apps/matugen.md)
     * [Fastfetch System Telemetry](apps/fastfetch.md)
     * [Bat Syntax Pager](apps/bat.md)

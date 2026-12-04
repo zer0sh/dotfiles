@@ -171,5 +171,4 @@ pkill -SIGUSR2 waybar
 * [On-Screen Displays (OSD)](../quickshell/osd.md): Volume, brightness, and MPRIS track change popups.
 * [Hyprland Architecture](../hyprland/index.md): Autostart definitions and window management rules.
 * [Matugen Theming Engine](matugen.md): Color extraction pipeline and `waybar.css` template generation.
-* [Wofi Application Launcher](wofi.md): Secondary standalone menu runner.
 * [Documentation Home](../index.md): Navigation index for the dotfiles repository.

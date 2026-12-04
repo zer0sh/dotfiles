@@ -1,12 +1,12 @@
 # On-Screen Display (OSD) Indicators
 
-Quickshell implements hardware-accelerated on-screen displays (OSDs) for system volume, display brightness, and MPRIS track transitions. The OSD indicators share the top Dynamic Island geometry directly beneath Waybar, maintaining visual consistency across all temporary indicators.
+Quickshell implements hardware-accelerated on-screen displays (OSDs) for system volume, display brightness, microphone, camera, status toggles, and MPRIS track transitions. All OSD indicators share a clean floating pill/card geometry suspended cleanly beneath Waybar (`topMargin: Root.Theme.shelfHeight + 14`).
 
 ---
 
 ## Visual Reference
 
-Volume and brightness OSD cards sharing the same placement, concave fillets, and surface tokens:
+Volume and brightness OSD pills sharing the same symmetrical capsule geometry and surface tokens:
 
 ![Volume OSD](../assets/images/quickshell/osd-volume.png)
 
@@ -18,12 +18,11 @@ Volume and brightness OSD cards sharing the same placement, concave fillets, and
 
 All floating OSD cards share a unified styling contract:
 
-1. **Waybar Dynamic Island Docking:**
-   * **Placement:** Anchored to the top screen edge and centered horizontally (`anchors.top: true`, `anchors.horizontalCenter: parent.horizontalCenter`).
-   * **Top Anchor:** Directly docked beneath Waybar (`topMargin: Root.Theme.shelfHeight`, 36 px) with zero dead space.
-   * **Unified Shape & Continuous Accent Border:** Integrated into a unified `QtQuick.Shapes` geometry (`layer.enabled: true`, 4x multi-sampling) combining both 28 px concave shoulder fillets and the body into a seamless canvas. A continuous 2 px accent border (`strokeWidth: 2`, `strokeColor: Root.Theme.primary`) traces the left concave arc, down the flank, across the rounded base, and up the right concave arc while remaining cleanly open along the Waybar interface.
-   * **Corner Radii:** Square top edge matching Waybar's bottom shelf and rounded bottom corners (`radius: 28`).
-   * **Surface Finish:** Clean obsidian glass surface with exact opacity and color parity (`Qt.rgba(panelBg.r, panelBg.g, panelBg.b, 0.85)`).
+1. **Floating Pill & Card Geometry:**
+   * **Placement:** Anchored near the top screen edge and centered horizontally (`anchors.top: true`, `anchors.horizontalCenter: parent.horizontalCenter`).
+   * **Top Margin:** Cleanly separated below Waybar (`topMargin: Root.Theme.shelfHeight + 14`) with no concave shoulder attachments.
+   * **Symmetrical Radii:** Pill OSDs (`VolumeOsd`, `BrightnessOsd`, `MicOsd`, `StatusOsd`) use full capsule geometry (`height: 52`, `radius: height / 2`), while richer cards (`MusicOsd`, `CameraOsd`) use `radius: 24`.
+   * **Surface & Border:** Translucent glass background (`Qt.rgba(panelBg.r, panelBg.g, panelBg.b, 0.90)`) with a `1.5 px` perimeter border (`Root.Theme.panelBorder`, shifting to `Root.Theme.error` when muted).
 2. **Animation Curves:**
    * **Entrance:** Extrudes downwards directly beneath Waybar with organic scale and cubic deceleration, fading opacity from `0` to `1`. Subsequent volume or brightness level changes smoothly interpolate the progress indicators without restarting the entrance extrusion animation.
    * **Dismissal:** Automatically dismisses after 2000 ms of inactivity, fading out and retracting upward over 190 ms.

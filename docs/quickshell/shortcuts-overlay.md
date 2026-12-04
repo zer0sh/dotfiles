@@ -10,11 +10,11 @@ The Shortcuts Overlay (`quickshell:shortcuts`) is a Wayland-native cheat sheet m
 
 The module (`modules/shortcuts/ShortcutsOverlay.qml`) aligns with the One UI and Material Design 3 aesthetic established in the [Control Center](index.md):
 
-* **Surface Geometry:** Centered modal container measuring 920x660 px with a 28 px corner radius (`Root.Theme.panelRadius`).
-* **Glassmorphic Finish:** Translucent dark glass surface (`Qt.rgba(surface.r, surface.g, surface.b, 0.78)`) backed by hardware-accelerated Hyprland blur (`layerrule = blur on, ignore_alpha 0, match:namespace quickshell:.*`) and an outline border (`1.5 px`).
+* **Surface Geometry:** Centered floating modal container measuring 920x660 px with a 28 px corner radius.
+* **Glassmorphic Finish:** Translucent dark glass surface (`Qt.rgba(panelBg.r, panelBg.g, panelBg.b, 0.90)`) backed by hardware-accelerated Hyprland blur and a `1.5 px` border (`panelBorder`).
+* **Circular Capsule Controls:** Search input (`height: 42`, `radius: height / 2`), category filter pills (`radius: height / 2`), shortcut cards (`height: 48`, `radius: height / 2`), keycap badges (`height: 26`, `radius: height / 2`), and footer hint badge all use strict circular/capsule curves with zero anisotropic scale distortion.
 * **Backdrop Layer:** Full-screen darkened scrim (`Qt.rgba(0, 0, 0, 0.45)`) that dismisses the overlay on click.
 * **Responsive 2-Column Grid:** Two-column card flow providing ample horizontal width for long descriptions and multi-key sequences.
-* **Keycap Chip Rendering:** Key combinations are split into distinct rounded keycaps (e.g., `SUPER`, `SHIFT`, `R`) styled with primary accent tones and high-contrast labels.
 
 ---
 
