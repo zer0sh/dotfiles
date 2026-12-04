@@ -34,32 +34,35 @@ Item {
 
     anchors.fill: parent
 
-    // ── Dynamic Island Physics States ─────────────────────────────
-    readonly property real _maxSlide: (edge === "right" || edge === "left") ? Math.min(90, panelWidth * 0.32)
-                                    : (edge === "bottom") ? Math.min(90, panelHeight * 0.32)
-                                    : (edge === "top" || edge === "top-right") ? Math.min(100, panelHeight * 0.28)
+    // ── Criolle Pill Morphing Physics States ──────────────────────
+    readonly property real _maxSlide: (edge === "right" || edge === "left") ? Math.min(72, panelWidth * 0.22)
+                                    : (edge === "bottom") ? Math.min(72, panelHeight * 0.22)
+                                    : (edge === "top" || edge === "top-right") ? Math.min(48, panelHeight * 0.16)
                                     : 0
 
-    readonly property real _initialScalePrimary: (edge === "top" || edge === "top-right") ? 0.76
-                                                : (edge === "center") ? 0.88
-                                                : 0.74
-    readonly property real _initialScaleSecondary: (edge === "top" || edge === "top-right") ? 0.86
-                                                  : (edge === "center") ? 0.88
-                                                  : 0.86
+    readonly property real _seedWidth: (edge === "right" || edge === "left") ? Math.min(panelWidth, 64)
+                                     : (edge === "top" || edge === "top-right" || edge === "bottom") ? Math.min(panelWidth, Math.max(140, panelWidth * 0.36))
+                                     : Math.min(panelWidth, Math.max(140, panelWidth * 0.38))
+
+    readonly property real _seedHeight: (edge === "top" || edge === "top-right" || edge === "bottom") ? Math.min(panelHeight, 44)
+                                      : (edge === "right" || edge === "left") ? Math.min(panelHeight, Math.max(120, panelHeight * 0.36))
+                                      : Math.min(panelHeight, Math.max(56, panelHeight * 0.26))
+
+    readonly property real _seedRadius: Math.max(shoulderRadius, Math.min(_seedWidth, _seedHeight) * 0.5)
 
     property real _slideOffset: _maxSlide
-    property real _scalePrimary: _initialScalePrimary
-    property real _scaleSecondary: _initialScaleSecondary
+    property real _morphW: 0.0
+    property real _morphH: 0.0
+    property real _morphR: 0.0
     property real _opacity: 0.0
-    property real _contentScale: 0.92
     property real _contentOpacity: 0.0
     property real _dimOpacity: 0.0
 
-    // dots-hyprland Expressive Spatial Open Animation
+    // Criolle Pill Expressive Spatial Open Animation (real container morph + content fade)
     ParallelAnimation {
         id: appearAnim
 
-        // Edge displacement glide (top drops down with elastic bounce)
+        // Edge displacement glide
         NumberAnimation {
             target: edgePanel; property: "_slideOffset"
             from: edgePanel._maxSlide; to: 0.0
@@ -68,29 +71,40 @@ Item {
             easing.bezierCurve: Root.Theme.curvePanelOpen
         }
 
-        // Primary extrusion axis
+        // Real container width morph with spring overshoot
         NumberAnimation {
-            target: edgePanel; property: "_scalePrimary"
-            from: edgePanel._initialScalePrimary; to: 1.0
+            target: edgePanel; property: "_morphW"
+            from: 0.0; to: 1.0
+            duration: (edgePanel.edge === "top" || edgePanel.edge === "top-right" || edgePanel.edge === "bottom")
+                      ? Root.Theme.animDuration - 30
+                      : Root.Theme.animDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Root.Theme.curvePanelOpen
+        }
+
+        // Real container height morph with spring overshoot
+        NumberAnimation {
+            target: edgePanel; property: "_morphH"
+            from: 0.0; to: 1.0
             duration: Root.Theme.animDuration
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Root.Theme.curvePanelOpen
         }
 
-        // Orthogonal axis expansion
+        // Corner radius morph from pill capsule to panel shoulderRadius
         NumberAnimation {
-            target: edgePanel; property: "_scaleSecondary"
-            from: edgePanel._initialScaleSecondary; to: 1.0
+            target: edgePanel; property: "_morphR"
+            from: 0.0; to: 1.0
             duration: Root.Theme.animDuration
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Root.Theme.curvePanelOpen
+            easing.bezierCurve: Root.Theme.curveEmphasizedDecel
         }
 
         // Outer surface opacity
         NumberAnimation {
             target: edgePanel; property: "_opacity"
             from: 0.0; to: 1.0
-            duration: 220
+            duration: 180
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Root.Theme.curveEmphasizedDecel
         }
@@ -104,15 +118,9 @@ Item {
             easing.bezierCurve: Root.Theme.curveEmphasizedDecel
         }
 
-        // Content blooming
-        ParallelAnimation {
-            NumberAnimation {
-                target: edgePanel; property: "_contentScale"
-                from: 0.92; to: 1.0
-                duration: Root.Theme.animDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Root.Theme.curvePanelOpen
-            }
+        // Staggered internal content fade-in (no layout distortion)
+        SequentialAnimation {
+            PauseAnimation { duration: 55 }
             NumberAnimation {
                 target: edgePanel; property: "_contentOpacity"
                 from: 0.0; to: 1.0
@@ -123,26 +131,20 @@ Item {
         }
     }
 
-    // dots-hyprland Emphasized Accel Close Animation
+    // Criolle Pill Emphasized Accel Close Animation
     SequentialAnimation {
         id: dismissAnim
 
         ParallelAnimation {
-            // Content contracts symmetrically
-            NumberAnimation {
-                target: edgePanel; property: "_contentScale"
-                to: 0.92; duration: Root.Theme.animDurationFast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Root.Theme.curvePanelClose
-            }
+            // Content fades out first cleanly
             NumberAnimation {
                 target: edgePanel; property: "_contentOpacity"
-                to: 0.0; duration: 140
+                to: 0.0; duration: 110
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Root.Theme.curvePanelClose
             }
 
-            // Shell contracts back into initial state (mirrored inverse)
+            // Container morphs back into pill seed
             NumberAnimation {
                 target: edgePanel; property: "_slideOffset"
                 to: edgePanel._maxSlide; duration: Root.Theme.animDurationFast
@@ -150,16 +152,20 @@ Item {
                 easing.bezierCurve: Root.Theme.curvePanelClose
             }
             NumberAnimation {
-                target: edgePanel; property: "_scalePrimary"
-                to: edgePanel._initialScalePrimary
-                duration: Root.Theme.animDurationFast
+                target: edgePanel; property: "_morphW"
+                to: 0.0; duration: Root.Theme.animDurationFast
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Root.Theme.curvePanelClose
             }
             NumberAnimation {
-                target: edgePanel; property: "_scaleSecondary"
-                to: edgePanel._initialScaleSecondary
-                duration: Root.Theme.animDurationFast
+                target: edgePanel; property: "_morphH"
+                to: 0.0; duration: Root.Theme.animDurationFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Root.Theme.curvePanelClose
+            }
+            NumberAnimation {
+                target: edgePanel; property: "_morphR"
+                to: 0.0; duration: Root.Theme.animDurationFast
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Root.Theme.curvePanelClose
             }
@@ -186,10 +192,10 @@ Item {
         dismissAnim.stop();
         appearAnim.stop();
         _slideOffset = _maxSlide;
-        _scalePrimary = _initialScalePrimary;
-        _scaleSecondary = _initialScaleSecondary;
+        _morphW = 0.0;
+        _morphH = 0.0;
+        _morphR = 0.0;
         _opacity = 0.0;
-        _contentScale = 0.90;
         _contentOpacity = 0.0;
         _dimOpacity = 0.0;
         appearAnim.start();
@@ -220,12 +226,13 @@ Item {
         onClicked: edgePanel.closeRequested()
     }
 
-    // ── Panel Container ───────────────────────────────────────────
+    // ── Panel Container (Real Width/Height/Radius Morph) ──────────
     Item {
         id: panelCard
-        width: edgePanel.panelWidth
-        height: edgePanel.panelHeight
+        width: Math.max(1, edgePanel._seedWidth + (edgePanel.panelWidth - edgePanel._seedWidth) * edgePanel._morphW)
+        height: Math.max(1, edgePanel._seedHeight + (edgePanel.panelHeight - edgePanel._seedHeight) * edgePanel._morphH)
         opacity: edgePanel._opacity
+        clip: true
 
         // Edge placement
         anchors.right: (edgePanel.edge === "right" || edgePanel.edge === "top-right") ? parent.right : undefined
@@ -240,38 +247,20 @@ Item {
         anchors.verticalCenter: (edgePanel.edge === "right" || edgePanel.edge === "left" || edgePanel.edge === "center") ? parent.verticalCenter : undefined
         anchors.horizontalCenter: (edgePanel.edge === "top" || edgePanel.edge === "bottom" || edgePanel.edge === "center") ? parent.horizontalCenter : undefined
 
-        transformOrigin: (edgePanel.edge === "right") ? Item.Right
-                       : (edgePanel.edge === "left") ? Item.Left
-                       : (edgePanel.edge === "top" || edgePanel.edge === "top-right") ? Item.Top
-                       : (edgePanel.edge === "bottom") ? Item.Bottom
-                       : Item.Center
+        transform: Translate {
+            x: (edgePanel.edge === "right") ? edgePanel._slideOffset
+             : (edgePanel.edge === "left") ? -edgePanel._slideOffset
+             : 0
+            y: (edgePanel.edge === "top" || edgePanel.edge === "top-right") ? -edgePanel._slideOffset
+             : (edgePanel.edge === "bottom") ? edgePanel._slideOffset
+             : 0
+        }
 
-        transform: [
-            Translate {
-                x: (edgePanel.edge === "right") ? edgePanel._slideOffset
-                 : (edgePanel.edge === "left") ? -edgePanel._slideOffset
-                 : 0
-                y: (edgePanel.edge === "top" || edgePanel.edge === "top-right") ? -edgePanel._slideOffset
-                 : (edgePanel.edge === "bottom") ? edgePanel._slideOffset
-                 : 0
-            },
-            Scale {
-                origin.x: (edgePanel.edge === "right") ? panelCard.width
-                        : (edgePanel.edge === "left") ? 0
-                        : panelCard.width / 2
-                origin.y: (edgePanel.edge === "top" || edgePanel.edge === "top-right") ? 0
-                        : (edgePanel.edge === "bottom") ? panelCard.height
-                        : panelCard.height / 2
-                xScale: edgePanel.edge === "center" ? edgePanel._scalePrimary : ((edgePanel.edge === "right" || edgePanel.edge === "left") ? edgePanel._scalePrimary : edgePanel._scaleSecondary)
-                yScale: edgePanel.edge === "center" ? edgePanel._scalePrimary : ((edgePanel.edge === "right" || edgePanel.edge === "left") ? edgePanel._scaleSecondary : edgePanel._scalePrimary)
-            }
-        ]
-
-        // Fondo flotante unificado con esquinas redondeadas simétricas
+        // Fondo flotante unificado con esquinas redondeadas que morfan desde cápsula pill
         Rectangle {
             id: floatingCardBg
             anchors.fill: parent
-            radius: edgePanel.shoulderRadius
+            radius: Math.max(0, edgePanel._seedRadius + (edgePanel.shoulderRadius - edgePanel._seedRadius) * edgePanel._morphR)
             color: Qt.rgba(edgePanel.panelFillColor.r, edgePanel.panelFillColor.g, edgePanel.panelFillColor.b, 0.78)
             border.width: 1.5
             border.color: edgePanel.accentColor
@@ -282,14 +271,25 @@ Item {
             anchors.fill: parent
         }
 
-        // Staggered Content Blooming Container (Dynamic Island style)
+        // Clipping viewport + fixed-size content container (prevents text reflow or scale distortion)
         Item {
-            id: contentContainer
+            id: contentClip
             anchors.fill: parent
             clip: true
-            opacity: edgePanel._contentOpacity
-            scale: (edgePanel.edge === "top" || edgePanel.edge === "top-right") ? 1.0 : edgePanel._contentScale
-            transformOrigin: (edgePanel.edge === "top" || edgePanel.edge === "top-right") ? Item.Top : Item.Center
+
+            Item {
+                id: contentContainer
+                width: edgePanel.panelWidth
+                height: edgePanel.panelHeight
+                opacity: edgePanel._contentOpacity
+
+                anchors.top: (edgePanel.edge === "top" || edgePanel.edge === "top-right") ? parent.top : undefined
+                anchors.bottom: (edgePanel.edge === "bottom") ? parent.bottom : undefined
+                anchors.left: (edgePanel.edge === "left") ? parent.left : undefined
+                anchors.right: (edgePanel.edge === "right" || edgePanel.edge === "top-right") ? parent.right : undefined
+                anchors.horizontalCenter: (edgePanel.edge === "top" || edgePanel.edge === "bottom" || edgePanel.edge === "center") ? parent.horizontalCenter : undefined
+                anchors.verticalCenter: (edgePanel.edge === "right" || edgePanel.edge === "left" || edgePanel.edge === "center") ? parent.verticalCenter : undefined
+            }
         }
     }
 }
