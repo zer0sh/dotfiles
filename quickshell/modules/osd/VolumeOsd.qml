@@ -48,11 +48,14 @@ Scope {
         anchors.top:   true
         anchors.left:  true
         anchors.right: true
-        implicitHeight: Root.Theme.shelfHeight + 70
+        implicitHeight: osdWrapper.anchors.topMargin + osdWrapper.height + 20
 
         mask: Region {
             item: osdWrapper
         }
+
+        Binding { target: Root.OsdCoordinator; property: "volumeActive"; value: osdWin.visible }
+        Binding { target: Root.OsdCoordinator; property: "volumeHeight"; value: osdCard.height }
 
         function showOsd() {
             var wasDismissing = dismissAnim.running
@@ -160,8 +163,17 @@ Scope {
             width: 360
             height: 64
             anchors.top: parent.top
-            anchors.topMargin: Root.Theme.shelfHeight + 14
+            anchors.topMargin: Root.Theme.shelfHeight + 14 + Root.OsdCoordinator.offsetFor("volume")
             anchors.horizontalCenter: parent.horizontalCenter
+
+            Behavior on anchors.topMargin {
+                enabled: osdWin.visible
+                NumberAnimation {
+                    duration: Root.Theme.animDurationFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Root.Theme.curveEmphasizedDecel
+                }
+            }
 
             Item {
                 id: osdCard

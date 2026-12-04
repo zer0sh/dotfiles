@@ -287,30 +287,19 @@ Scope {
                                             anchors.rightMargin: 14
                                             spacing: 12
 
-                                            // Art or default icon
-                                            Rectangle {
-                                                Layout.preferredWidth: 32
-                                                Layout.preferredHeight: 32
-                                                radius: 8
-                                                color: Qt.rgba(255, 255, 255, 0.08)
-                                                clip: true
+                                            // Circular Art or default icon
+                                            Root.CircularArt {
+                                                Layout.preferredWidth: 34
+                                                Layout.preferredHeight: 34
                                                 Layout.alignment: Qt.AlignVCenter
-
-                                                Image {
-                                                    anchors.fill: parent
-                                                    source: modelData.trackArtUrl || ""
-                                                    fillMode: Image.PreserveAspectCrop
-                                                    visible: modelData.trackArtUrl !== ""
-                                                }
-
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "󰝚"
-                                                    color: Root.Theme.primary
-                                                    font.family: Root.Theme.fontFamily
-                                                    font.pixelSize: 16
-                                                    visible: !modelData.trackArtUrl || modelData.trackArtUrl === ""
-                                                }
+                                                sourceUrl: modelData.trackArtUrl || ""
+                                                fallbackIcon: "󰝚"
+                                                fallbackFont: Root.Theme.fontFamily
+                                                fallbackPixelSize: 16
+                                                fallbackColor: Root.Theme.primary
+                                                backgroundColor: Qt.rgba(255, 255, 255, 0.08)
+                                                borderWidth: 1
+                                                borderColor: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.35)
                                             }
 
                                             // Info

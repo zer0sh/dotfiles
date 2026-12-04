@@ -107,11 +107,14 @@ Scope {
         anchors.top:   true
         anchors.left:  true
         anchors.right: true
-        implicitHeight: Root.Theme.shelfHeight + 120
+        implicitHeight: osdWrapper.anchors.topMargin + Math.max(84, osdWrapper.height) + 24
 
         mask: Region {
             item: osdWrapper
         }
+
+        Binding { target: Root.OsdCoordinator; property: "musicActive"; value: osdWin.visible }
+        Binding { target: Root.OsdCoordinator; property: "musicHeight"; value: osdCard.implicitHeight }
 
         function showOsd() {
             var wasDismissing = dismissAnim.running
@@ -226,8 +229,17 @@ Scope {
             width: 380
             height: osdCard.implicitHeight
             anchors.top: parent.top
-            anchors.topMargin: Root.Theme.shelfHeight + 14
+            anchors.topMargin: Root.Theme.shelfHeight + 14 + Root.OsdCoordinator.offsetFor("music")
             anchors.horizontalCenter: parent.horizontalCenter
+
+            Behavior on anchors.topMargin {
+                enabled: osdWin.visible
+                NumberAnimation {
+                    duration: Root.Theme.animDurationFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Root.Theme.curveEmphasizedDecel
+                }
+            }
 
             Item {
                 id: osdCard
@@ -276,30 +288,19 @@ Scope {
                     spacing: 12
                     opacity: 0
 
-                    // Album art thumbnail or music fallback icon
-                    Rectangle {
+                    // Circular album art thumbnail or music fallback icon
+                    Root.CircularArt {
                         Layout.preferredWidth: 46
                         Layout.preferredHeight: 46
                         Layout.alignment: Qt.AlignVCenter
-                        radius: 12
-                        color: Root.Theme.surfaceContainerHigh
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            source: _player ? _player.trackArtUrl : ""
-                            fillMode: Image.PreserveAspectCrop
-                            visible: _player && _player.trackArtUrl !== ""
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰎆"
-                            font.family: Root.Theme.fontFamily
-                            font.pixelSize: 22
-                            color: Root.Theme.primary
-                            visible: !_player || _player.trackArtUrl === ""
-                        }
+                        sourceUrl: _player ? _player.trackArtUrl : ""
+                        fallbackIcon: "󰎆"
+                        fallbackFont: Root.Theme.fontFamily
+                        fallbackPixelSize: 22
+                        fallbackColor: Root.Theme.primary
+                        backgroundColor: Root.Theme.surfaceContainerHigh
+                        borderWidth: 1
+                        borderColor: Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.45)
                     }
 
                     // Track info (Notification style)

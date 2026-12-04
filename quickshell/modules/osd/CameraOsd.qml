@@ -88,11 +88,14 @@ Scope {
 
         anchors.top: true
         implicitWidth: 440
-        implicitHeight: Math.max(140, Root.Theme.shelfHeight + osdCard.implicitHeight + 20)
+        implicitHeight: Math.max(140, osdWrapper.anchors.topMargin + osdCard.implicitHeight + 24)
 
         mask: Region {
             item: osdWrapper
         }
+
+        Binding { target: Root.OsdCoordinator; property: "cameraActive"; value: osdWin.visible }
+        Binding { target: Root.OsdCoordinator; property: "cameraHeight"; value: osdCard.implicitHeight }
 
         function showOsd() {
             dismissAnim.stop()
@@ -243,8 +246,17 @@ Scope {
             width: 380
             height: osdCard.implicitHeight
             anchors.top: parent.top
-            anchors.topMargin: Root.Theme.shelfHeight + 14
+            anchors.topMargin: Root.Theme.shelfHeight + 14 + Root.OsdCoordinator.offsetFor("camera")
             anchors.horizontalCenter: parent.horizontalCenter
+
+            Behavior on anchors.topMargin {
+                enabled: osdWin.visible
+                NumberAnimation {
+                    duration: Root.Theme.animDurationFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Root.Theme.curveEmphasizedDecel
+                }
+            }
 
             Item {
                 id: osdCard

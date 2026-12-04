@@ -19,27 +19,65 @@ Item {
     signal dismissed(int notifId)
 
     width: parent ? parent.width : 440
-    height: card.height + 8
+    height: card.height + 10
+
+    readonly property bool isHighlighted: cardHover.containsMouse || dismissArea.containsMouse
+
+    // Concentric Halo Glow (aligned with PowerMenu)
+    Rectangle {
+        id: itemHalo
+        anchors.centerIn: card
+        width: card.width + 6
+        height: card.height + 6
+        radius: card.radius + 3
+        z: 0
+        color: (urgency === "CRITICAL")
+            ? Qt.rgba(Root.Theme.error.r, Root.Theme.error.g, Root.Theme.error.b, 0.28)
+            : Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.28)
+        border.width: 1
+        border.color: (urgency === "CRITICAL") ? Root.Theme.error : Root.Theme.primary
+        opacity: notifItem.isHighlighted ? 1.0 : 0.0
+        scale: notifItem.isHighlighted ? 1.0 : 0.94
+
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    }
 
     Rectangle {
         id: card
+        z: 1
+        anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: Root.Theme.paddingNormal
         anchors.rightMargin: Root.Theme.paddingNormal
         height: cardContent.implicitHeight + 24  // 12 top + 12 bottom
-        radius: 16
-        color: Qt.rgba(Root.Theme.surfaceContainer.r,
-                       Root.Theme.surfaceContainer.g,
-                       Root.Theme.surfaceContainer.b, 0.95)
-        border.width: 2
+        radius: 24
+        color: notifItem.isHighlighted
+            ? ((urgency === "CRITICAL")
+                ? Qt.rgba(Root.Theme.error.r, Root.Theme.error.g, Root.Theme.error.b, 0.22)
+                : Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.22))
+            : Qt.rgba(Root.Theme.surfaceContainer.r, Root.Theme.surfaceContainer.g, Root.Theme.surfaceContainer.b, 0.60)
+        border.width: 1.5
         border.color: (urgency === "CRITICAL")
             ? Root.Theme.error
-            : Root.Theme.primary
+            : (notifItem.isHighlighted
+                ? Root.Theme.primary
+                : Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.35))
+        Behavior on color { ColorAnimation { duration: 150 } }
         Behavior on border.color { ColorAnimation { duration: 150 } }
+
+        MouseArea {
+            id: cardHover
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+            z: 0
+        }
 
         ColumnLayout {
             id: cardContent
+            z: 1
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -85,11 +123,17 @@ Item {
 
                 // Dismiss button
                 Rectangle {
-                    width: 26; height: 26; radius: 13
+                    width: 28; height: 28; radius: 14
+                    z: 10
                     color: dismissArea.containsMouse
                         ? Qt.rgba(Root.Theme.error.r, Root.Theme.error.g, Root.Theme.error.b, 0.20)
-                        : "transparent"
+                        : Qt.rgba(Root.Theme.surfaceContainerHigh.r, Root.Theme.surfaceContainerHigh.g, Root.Theme.surfaceContainerHigh.b, 0.55)
+                    border.width: 1
+                    border.color: dismissArea.containsMouse
+                        ? Root.Theme.error
+                        : Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.30)
                     Behavior on color { ColorAnimation { duration: 100 } }
+                    Behavior on border.color { ColorAnimation { duration: 100 } }
 
                     Text {
                         anchors.centerIn: parent
@@ -140,14 +184,6 @@ Item {
                 height: 2
                 Layout.fillWidth: true
             }
-        }
-
-
-        MouseArea {
-            id: cardHover
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.NoButton
         }
     }
 }

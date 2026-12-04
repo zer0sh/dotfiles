@@ -16,7 +16,7 @@ import "modules/weathergadget" as WeatherGadget
 import "modules/hardwarepulse" as HardwarePulse
 import "modules/scratchpad" as Scratchpad
 import "modules/dailyspark" as DailySpark
-import "modules/overview" as Overview
+import "modules/appswitcher" as AppSwitcher
 import "modules/mediaselector" as MediaSelector
 import "modules/settings" as Settings
 
@@ -26,6 +26,31 @@ ShellRoot {
     Component.onCompleted: {
         var _ = Notifications.NotificationService.count
         var _gm = GadgetsManager.availableGadgets
+    }
+
+    // Event-driven hardware connection watcher (D-Bus BlueZ/UPower + udev, zero polling)
+    Process {
+        id: deviceWatcherProc
+        command: ["/home/zero/.config/quickshell/scripts/device-watcher.py"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                var line = data.trim()
+                if (line === "") return
+                try {
+                    var ev = JSON.parse(line)
+                    if (ev && ev.summary) {
+                        Notifications.NotificationService.pushLocalNotification(
+                            ev.app || "System",
+                            ev.summary,
+                            ev.body || "Connected",
+                            "NORMAL",
+                            4500
+                        )
+                    }
+                } catch (e) {}
+            }
+        }
     }
 
     FontLoader {
@@ -43,6 +68,10 @@ ShellRoot {
 
     PowerMenu.PowerMenu {
         id: powerMenu
+    }
+
+    AppSwitcher.AppSwitcher {
+        id: appSwitcher
     }
 
     ControlCenter.ControlCenter {
@@ -128,10 +157,6 @@ ShellRoot {
         id: dailySpark
     }
 
-    Overview.Overview {
-        id: desktopOverview
-    }
-
     MediaSelector.MediaSelector {
         id: mediaSelector
     }
@@ -150,7 +175,6 @@ ShellRoot {
                 appLauncher.panelVisible = false;
                 clipboardPanel.panelVisible = false;
                 notificationCenter.panelVisible = false;
-                desktopOverview.visible = false;
                 settingsWindow.visible = false;
             }
         }
@@ -164,7 +188,6 @@ ShellRoot {
                 appLauncher.panelVisible = false;
                 clipboardPanel.panelVisible = false;
                 notificationCenter.panelVisible = false;
-                desktopOverview.visible = false;
                 settingsWindow.visible = false;
             }
         }
@@ -182,7 +205,6 @@ ShellRoot {
                 controlCenter.panelVisible = false;
                 clipboardPanel.panelVisible = false;
                 notificationCenter.panelVisible = false;
-                desktopOverview.visible = false;
                 settingsWindow.visible = false;
             }
         }
@@ -196,7 +218,6 @@ ShellRoot {
                 controlCenter.panelVisible = false;
                 appLauncher.panelVisible = false;
                 notificationCenter.panelVisible = false;
-                desktopOverview.visible = false;
                 settingsWindow.visible = false;
             }
         }
@@ -210,21 +231,6 @@ ShellRoot {
                 controlCenter.panelVisible = false;
                 appLauncher.panelVisible = false;
                 clipboardPanel.panelVisible = false;
-                desktopOverview.visible = false;
-                settingsWindow.visible = false;
-            }
-        }
-    }
-
-    Connections {
-        target: desktopOverview
-        function onVisibleChanged() {
-            if (desktopOverview.visible) {
-                powerMenu.menuOpen = false;
-                controlCenter.panelVisible = false;
-                appLauncher.panelVisible = false;
-                clipboardPanel.panelVisible = false;
-                notificationCenter.panelVisible = false;
                 settingsWindow.visible = false;
             }
         }
@@ -239,7 +245,6 @@ ShellRoot {
                 appLauncher.panelVisible = false;
                 clipboardPanel.panelVisible = false;
                 notificationCenter.panelVisible = false;
-                desktopOverview.visible = false;
             }
         }
     }

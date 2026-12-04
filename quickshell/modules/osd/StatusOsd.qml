@@ -200,11 +200,14 @@ Scope {
         anchors.top:   true
         anchors.left:  true
         anchors.right: true
-        implicitHeight: Root.Theme.shelfHeight + 70
+        implicitHeight: osdWrapper.anchors.topMargin + osdWrapper.height + 20
 
         mask: Region {
             item: osdWrapper
         }
+
+        Binding { target: Root.OsdCoordinator; property: "statusActive"; value: statusOsd.visible }
+        Binding { target: Root.OsdCoordinator; property: "statusHeight"; value: osdCard.height }
 
         Timer {
             id: dismissTimer
@@ -295,8 +298,17 @@ Scope {
             width: 360
             height: 64
             anchors.top: parent.top
-            anchors.topMargin: Root.Theme.shelfHeight + 14
+            anchors.topMargin: Root.Theme.shelfHeight + 14 + Root.OsdCoordinator.offsetFor("status")
             anchors.horizontalCenter: parent.horizontalCenter
+
+            Behavior on anchors.topMargin {
+                enabled: statusOsd.visible
+                NumberAnimation {
+                    duration: Root.Theme.animDurationFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Root.Theme.curveEmphasizedDecel
+                }
+            }
 
             Item {
                 id: osdCard

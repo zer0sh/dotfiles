@@ -52,7 +52,7 @@ Scope {
             anchors.top:   true
             anchors.left:  true
             anchors.right: true
-            implicitHeight: Math.min(700, Root.Theme.shelfHeight + toastCol.implicitHeight + 40)
+            implicitHeight: Math.min(760, toastWrapper.anchors.topMargin + toastCol.implicitHeight + 40)
 
             mask: Region {
                 item: toastWrapper
@@ -63,8 +63,16 @@ Scope {
                 width: 380
                 height: toastCol.implicitHeight
                 anchors.top: parent.top
-                anchors.topMargin: Root.Theme.shelfHeight + 14
+                anchors.topMargin: Root.Theme.shelfHeight + 14 + Root.OsdCoordinator.offsetFor("notifications")
                 anchors.horizontalCenter: parent.horizontalCenter
+
+                Behavior on anchors.topMargin {
+                    NumberAnimation {
+                        duration: Root.Theme.animDurationFast
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Root.Theme.curveEmphasizedDecel
+                    }
+                }
 
                 // Clipping container for emergence animation
                 Item {

@@ -16,6 +16,7 @@ QtObject {
 
     // Internal map of id → Notification object (for tracked=false on remove)
     property var _notifMap: ({})
+    property int _nextLocalId: -1
 
     // Signal emitted for each new notification — toast layer listens here
     signal newNotification(int notifId, string appName, string summary,
@@ -150,6 +151,30 @@ QtObject {
         root.notifications = root.notifications.filter(function(n) {
             return n.id !== notifId
         })
+        root._updateWaybar()
+    }
+
+    function pushLocalNotification(appName, summary, body, urgency, timeoutMs) {
+        var id = root._nextLocalId--
+        var displayApp = root._displayAppName(appName)
+        var urg = urgency || "NORMAL"
+        var ms = timeoutMs > 0 ? timeoutMs : 4500
+
+        var newList = root.notifications.slice()
+        newList.unshift({
+            id: id,
+            appName: displayApp,
+            summary: summary || "",
+            body: body || "",
+            urgency: urg,
+            timestamp: Date.now(),
+            iconPath: ""
+        })
+        root.notifications = newList
+
+        if (!root.dndEnabled) {
+            root.newNotification(id, displayApp, summary || "", body || "", urg, ms)
+        }
         root._updateWaybar()
     }
 }
