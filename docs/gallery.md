@@ -50,7 +50,7 @@ Dynamic Material You theming applied universally to modern (GTK 4 / Libadwaita) 
 
 ---
 
-## 3. Modular Status Bar (Waybar)
+## 4. Modular Status Bar (Waybar)
 
 ChromeOS Shelf-inspired top status bar engineered with rounded capsule pills, dynamic workspace morphing, and a unified system indicator pill.
 
@@ -63,7 +63,7 @@ ChromeOS Shelf-inspired top status bar engineered with rounded capsule pills, dy
 
 ---
 
-## 4. Quickshell Desktop Layer & Selectors Suite
+## 5. Quickshell Desktop Layer & Selectors Suite
 
 ### Desktop Gadgets Selector
 
@@ -172,3 +172,144 @@ Full terminal dashboard rendering CPU, memory, disk, and process panels with the
 The repository `vimrc` running under the `matugen` colorscheme, with the synchronized vim-airline statusline at the bottom.
 
 ![Vim Matugen Colorscheme](assets/images/terminals/vim.png)
+
+---
+
+## 7. Extended Gallery — Latest Captures
+
+Additional captures complementing the sections above, taken from the current moon-wallpaper setup. No previous showcase entry was replaced.
+
+### Quickshell Panels & Settings
+
+#### Quick Panel (Control Center)
+Floating control center over a clean desktop, with circular audio, microphone, and brightness sliders, quick toggles (Wi-Fi, Bluetooth, Airplane Mode, Caffeine, Night Light, Shader), analog clock, music card, and weather.
+
+![Quickshell Quick Panel](assets/images/quickshell/quick-panel.png)
+
+#### Quick Panel over Zen & Spotify
+The same quick panel floating above Zen Browser running Spotify and the Criolle Pill page, demonstrating the floating layer over maximized windows.
+
+![Quickshell Quick Panel over Zen and Spotify](assets/images/quickshell/quick-panel-zen-spotify.png)
+
+#### Bluetooth Radar
+Circular radar interface discovering nearby Bluetooth devices placed around the perimeter rings, with the adapter toggle enabled at the top right.
+
+![Bluetooth Radar](assets/images/quickshell/bluetooth-radar.png)
+
+#### Wi-Fi Radar
+Wi-Fi radar showing the connected network details card (SSID, security, IP, bitrate) beside the concentric scan rings.
+
+![Wi-Fi Radar](assets/images/quickshell/wifi-radar.png)
+
+#### Power & Battery
+Energy & Performance panel: discharging 58%, battery health 88.3%, 14.3 W draw, 570 charge cycles, 80% charge limit, and power profile selectors.
+
+![Power and Battery Panel](assets/images/quickshell/power-battery.png)
+
+#### Sound Configuration
+Audio output settings listing the Radeon HDMI 0/1/2 outputs and the Ryzen HD Audio Speaker selected as the active sink with its volume slider.
+
+![Sound Configuration](assets/images/quickshell/sound-config.png)
+
+#### Settings — Profile
+Settings window on the Profile page, with avatar picker and account details (display name `Zer0sh`) in the sidebar navigation.
+
+![Settings Profile Page](assets/images/quickshell/settings-profile.png)
+
+#### Criolle Pill Chat & Camera Preview
+Criolle Pill AI chat panel docked at the bottom answering with code, the camera preview pill at the top center, and the capture actions panel at the top right.
+
+![Criolle Pill Chat and Camera Preview](assets/images/quickshell/criolle-pill-camera.png)
+
+### Launchers & Selectors
+
+#### Application Launcher
+App drawer with fuzzy search results (Alacritty, Antigravity, Batman: Arkham City GOTY, btop++, Calculator, Calendar), with the highlighted entry mid-selection.
+
+![Application Launcher](assets/images/quickshell/app-launcher.png)
+
+#### Actions Launcher Menu
+Command mode listing Music Player, Desktop Gadgets, Lock Screen, Suspend (highlighted), Restart System, and Shut Down.
+
+![Actions Launcher Menu](assets/images/quickshell/launcher-actions-menu.png)
+
+#### Gadgets Selector (wide)
+Expanded gadgets carousel showing Desk Clock, Desktop Calendar, Weather Forecast, and Hardware Pulse cards.
+
+![Gadgets Selector Wide](assets/images/quickshell/gadgets-selector.png)
+
+#### Theme Selector (wide)
+Expanded theme selector with the `Wallpaper (Matugen)` card active, showing its generated palette dots.
+
+![Theme Selector Wide](assets/images/quickshell/theme-selector-wide.png)
+
+#### Wallpaper Selector (wide)
+Expanded wallpaper carousel with the moon wallpaper active and neighboring previews on both sides.
+
+![Wallpaper Selector Wide](assets/images/quickshell/wallpaper-selector-wide.png)
+
+### Desktop Showcase & Waybar Details
+
+#### Clean Desktop with Gadgets
+Bare desktop with the April 2027 mini calendar top-left, 21° weather top-right, and the monumental `01:14` clock over the moon wallpaper.
+
+![Desktop with Gadgets](assets/images/showcase/desktop-gadgets.png)
+
+#### Waybar Clock Pill (crop)
+Cropped detail of the centered clock pill (`01:32`) on the top bar.
+
+![Waybar Clock Pill](assets/images/apps/waybar-clock-pill.png)
+
+#### Waybar Bar Alone
+Full-width isolated crop of the top status bar with every pill rendered edge to edge.
+
+![Waybar Bar Alone](assets/images/apps/waybar-alone.png)
+
+### Applications
+
+#### GNOME & GTK Apps Collage
+Four-way collage: Nautilus file grid, Calendar (December–January), font specimen previews (`Aa`), and Calculator.
+
+![GNOME Apps Collage](assets/images/apps/gnome-apps-collage.png)
+
+#### Disks, Steam, Proton VPN & Displays
+Four-way collage: GNOME Disks partition view, Steam library grid, Proton VPN sign-in panel, and `nwg-displays` layout editor.
+
+![Disks Steam Proton VPN Displays](assets/images/apps/disks-steam-proton-vpn-displays.png)
+
+#### Zen, Spotify & Launcher
+Composite capture crossing the Criolle Pill site in Zen Browser, the floating app launcher, and Spotify with playing lyrics and album art.
+
+![Zen Spotify and Launcher](assets/images/apps/zen-spotify-launcher.png)
+
+#### Spotify, Steam & VS Code
+Spotify lyrics panel, Steam client loading user data, and VS Code with a demo document tiled side by side.
+
+![Spotify Steam and VS Code](assets/images/apps/spotify-steam-vscode.png)
+
+#### Shortwave & Image Viewer
+Shortwave internet radio browser (Bésame 93.7 FM station selected) next to the image viewer displaying a lake photograph.
+
+![Shortwave and Image Viewer](assets/images/apps/shortwave-image-viewer.png)
+
+### Terminals & Monitoring
+
+#### Kitty, Vim, LSD & Zen
+Kitty splits running Vim editing and `lsd` file listing, tiled next to Zen Browser on the DuckDuckGo start page.
+
+![Kitty Vim LSD and Zen](assets/images/terminals/kitty-vim-lsd-zen.png)
+
+#### Fastfetch with Shader Effect
+Fastfetch centered over the desktop with a red braille logo under the CRT shader effect, detailing kernel, uptime, packages, and battery.
+
+![Fastfetch with Shader](assets/images/terminals/fastfetch-shader.png)
+
+#### Lyrics, btop & Music
+Lyrics gadget (`TUS OJOS`), `btop` resource monitor, and the floating Spotify mini-player composed on the same workspace.
+
+![Lyrics btop and Music](assets/images/terminals/lyrics-btop-music.png)
+
+#### Lyrics, btop, Music & OSD
+Variant with the lyrics gadget (`¿VALIÓ LA PENA`), `btop`, the music pill, and the volume/brightness OSD pills visible at the top.
+
+![Lyrics btop Music and OSD](assets/images/terminals/lyrics-btop-music-osd.png)
