@@ -91,7 +91,24 @@ def main():
     def on_bluez_props_changed(interface, changed, invalidated, path=None):
         if interface != "org.bluez.Device1":
             return
-        if "Connected" not in changed or not bool(changed["Connected"]):
+        if "Connected" not in changed:
+            return
+
+        if not bool(changed["Connected"]):
+            def _ensure_audio_after_bt_disconnect():
+                script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio-manager.py")
+                if os.path.exists(script):
+                    try:
+                        subprocess.Popen(
+                            [sys.executable, script, "ensure-valid"],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                        )
+                    except Exception:
+                        pass
+                return False
+
+            GLib.timeout_add(800, _ensure_audio_after_bt_disconnect)
             return
 
         key = f"bt:{path}"

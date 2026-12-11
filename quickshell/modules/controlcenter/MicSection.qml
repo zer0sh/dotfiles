@@ -18,9 +18,10 @@ Item {
     }
 
     property var audio: Pipewire.defaultAudioSource
-    readonly property real currentVolume: audio && audio.audio ? audio.audio.volume : 0
-    readonly property bool currentMuted: audio && audio.audio ? audio.audio.muted : false
-    readonly property string sourceName: audio && audio.description ? audio.description : "Microphone"
+    readonly property bool isMonitorSource: !audio || !audio.audio || audio.isSink === true || audio === Pipewire.defaultAudioSink || (audio.name ? (audio.name.endsWith(".monitor") || audio.name.startsWith("alsa_output.")) : false)
+    readonly property real currentVolume: (!isMonitorSource && audio && audio.audio) ? audio.audio.volume : 0
+    readonly property bool currentMuted: (!isMonitorSource && audio && audio.audio) ? audio.audio.muted : true
+    readonly property string sourceName: (!isMonitorSource && audio && audio.description) ? audio.description : "Microphone"
     readonly property int volumePercent: Math.round(currentVolume * 100)
 
     Process {
@@ -44,6 +45,7 @@ Item {
     }
 
     function setVolume(value) {
+        if (isMonitorSource) return;
         var clamped = Math.min(Math.max(value, 0.0), 1.0);
         if (audio && audio.audio) {
             audio.audio.volume = clamped;
@@ -54,6 +56,7 @@ Item {
     }
 
     function toggleMute() {
+        if (isMonitorSource) return;
         if (audio && audio.audio) {
             audio.audio.muted = !audio.audio.muted;
         }

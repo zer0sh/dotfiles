@@ -16,9 +16,9 @@ Scope {
     }
 
     property var  audio:          Pipewire.defaultAudioSource
-    readonly property bool isMonitorSource: audio && audio.name ? audio.name.endsWith(".monitor") : false
-    readonly property real currentVolume: audio && audio.audio ? audio.audio.volume : 0
-    readonly property bool currentMuted:  audio && audio.audio ? audio.audio.muted  : false
+    readonly property bool isMonitorSource: !audio || !audio.audio || audio.isSink === true || audio === Pipewire.defaultAudioSink || (audio.name ? (audio.name.endsWith(".monitor") || audio.name.startsWith("alsa_output.")) : false)
+    readonly property real currentVolume: (!isMonitorSource && audio && audio.audio) ? audio.audio.volume : 0
+    readonly property bool currentMuted:  (!isMonitorSource && audio && audio.audio) ? audio.audio.muted  : true
     readonly property int  volumePercent: Math.round(currentVolume * 100)
 
     // Ignore initial Pipewire property population on startup

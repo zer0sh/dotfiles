@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 
 CACHE_DIR = os.path.expanduser("~/.cache/quickshell")
 CACHE_FILE = os.path.join(CACHE_DIR, "audio_status.json")
@@ -294,8 +296,74 @@ def _ensure_analog_hifi_profiles():
             run_cmd(["pactl", "set-card-profile", cname, preferred])
 
 
+def _sink_percent(name):
+    out = run_cmd(["pactl", "get-sink-volume", name])
+    match = re.search(r"(\d+)%", out)
+    return int(match.group(1)) if match else 0
+
+
+def _unmute_output(name, floor=30):
+    # A muted or 0% sink is the most common reason "there is no sound".
+    if not name:
+        return
+    run_cmd(["pactl", "set-sink-mute", name, "0"])
+    if _sink_percent(name) < floor:
+        run_cmd(["pactl", "set-sink-volume", name, f"{floor}%"])
+
+
+def _wait_for_default_sink(timeout=8.0):
+    deadline = time.time() + timeout
+    saw_sink = False
+    mic_deadline = None
+    while time.time() < deadline:
+        sink = get_default_sink()
+        if sink and "auto_null" not in sink:
+            if not saw_sink:
+                saw_sink = True
+                mic_deadline = min(deadline, time.time() + 2.5)
+            try:
+                sources_raw = json.loads(run_cmd(["pactl", "-f", "json", "list", "sources"]) or "[]")
+                has_real_mic = any(
+                    not s.get("name", "").endswith(".monitor")
+                    and s.get("properties", {}).get("device.class", "") != "monitor"
+                    for s in sources_raw
+                )
+                if has_real_mic:
+                    return sink
+            except Exception:
+                pass
+            if mic_deadline and time.time() >= mic_deadline:
+                return sink
+        time.sleep(0.2)
+    return get_default_sink()
+
+
+def restart_audio_stack():
+    # A wedged ALSA/HDMI node keeps reporting RUNNING while producing silence.
+    # Restarting the whole user stack is the only reliable cure.
+    run_cmd(
+        [
+            "systemctl", "--user", "restart",
+            "wireplumber.service",
+            "pipewire.service",
+            "pipewire-pulse.service",
+        ],
+        timeout=20.0,
+    )
+    return _wait_for_default_sink()
+
+
+def reset_audio():
+    restart_audio_stack()
+    state = restore_system_defaults()
+    _unmute_output(state.get("defaultSink", ""))
+    state = get_audio_state()
+    return state
+
+
 def restore_system_defaults():
     # Ensure analog ALSA cards aren't stuck in 'off' before WirePlumber re-evaluates.
+
     _ensure_analog_hifi_profiles()
 
     # Clear forced WirePlumber user defaults so the OS priority router re-evaluates.
@@ -345,7 +413,7 @@ def restore_system_defaults():
         if not src.get("name", "").endswith(".monitor")
         and src.get("properties", {}).get("device.class", "") != "monitor"
     ]
-    if real_mics and (not def_source or def_source.endswith(".monitor")):
+    if real_mics and (not def_source or not any(m.get("name") == def_source for m in real_mics)):
         best_mic = max(
             real_mics,
             key=lambda s: (1 if _has_available_port(s) else 0, _node_priority(s)),
@@ -364,9 +432,51 @@ def main():
 
     cmd = sys.argv[1]
 
+    if cmd == "reset":
+        try:
+            state = reset_audio()
+            print(json.dumps({"ok": True, "action": "reset", "state": state}))
+        except Exception as exc:
+            print(json.dumps({"ok": False, "action": "reset", "error": str(exc)}))
+        return
+
     if cmd == "restore-default":
         state = restore_system_defaults()
         print(json.dumps({"ok": True, "action": "restore-default", "state": state}))
+        return
+
+    if cmd == "ensure-valid":
+        def_sink = get_default_sink()
+        def_source = get_default_source()
+        try:
+            sinks_raw = json.loads(run_cmd(["pactl", "-f", "json", "list", "sinks"]) or "[]")
+        except Exception:
+            sinks_raw = []
+        try:
+            sources_raw = json.loads(run_cmd(["pactl", "-f", "json", "list", "sources"]) or "[]")
+        except Exception:
+            sources_raw = []
+
+        def_sink_raw = next((s for s in sinks_raw if s.get("name") == def_sink), None)
+        bad_sink = (
+            not def_sink
+            or def_sink == "auto_null"
+            or def_sink_raw is None
+            or ("pro-output" in def_sink and not _has_any_port(def_sink_raw))
+        )
+        real_mics = [
+            src for src in sources_raw
+            if not src.get("name", "").endswith(".monitor")
+            and src.get("properties", {}).get("device.class", "") != "monitor"
+        ]
+        bad_source = bool(real_mics) and (
+            not def_source or not any(m.get("name") == def_source for m in real_mics)
+        )
+        if bad_sink or bad_source:
+            state = restore_system_defaults()
+            print(json.dumps({"ok": True, "action": "ensure-valid", "fixed": True, "state": state}))
+        else:
+            print(json.dumps({"ok": True, "action": "ensure-valid", "fixed": False}))
         return
 
     if cmd == "set-sink" and len(sys.argv) >= 3:
