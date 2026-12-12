@@ -15,8 +15,6 @@ filetype plugin indent on
 set number
 " set relativenumber
 set cursorline
-set term=xterm-256color
-"set term=screen-256color
 if has('termguicolors')
     set termguicolors
 endif
@@ -56,7 +54,13 @@ let g:airline#extensions#branch#enabled = 1
 let g:airline_theme='matugen'
 
 " NerdTree
+let g:NERDTreeShowHidden = 1
 nnoremap <C-n> :NERDTreeToggle<CR>
+" Cerrar Vim automáticamente si NERDTree es la última ventana abierta
+autocmd BufEnter * if winnr('$') == 1 && exists('b:NERDTree') && b:NERDTree.isTabTree() | quit | endif
+
+" Limpiar resaltado de búsqueda con Ctrl+l
+nnoremap <silent> <C-l> :nohlsearch<CR><C-l>
 
 " === Ayuda Rápida / Atajos en Ventana Flotante ===
 function! s:AtajosFilter(winid, key)
@@ -87,8 +91,9 @@ function! MostrarAtajos()
     \ "  :w / :q            : Guardar / salir",
     \ "  :wq / :q!          : Guardar y salir / forzar salida sin guardar",
     \ "",
-    \ "  PLUGINS",
+    \ "  PLUGINS Y UTILIDADES",
     \ "  Ctrl+n             : Abrir o cerrar NERDTree",
+    \ "  Ctrl+l             : Limpiar resaltado de búsqueda",
     \ "",
     \ "  [Presiona 'q', 'Esc' o 'Enter' para cerrar]"
     \ ]
