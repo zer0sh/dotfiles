@@ -21,16 +21,12 @@ Item {
     // ── DND state ──
     readonly property bool isDnd: Notifications.NotificationService.dndEnabled
 
-    // ── WiFi state ──
-    property int wifiSignal: -1  // -1 = disconnected, 0-100 = signal strength
-
-    // ── Bluetooth state ──
-    property bool btPowered: false
-
-    // ── Battery state ──
-    property bool hasBattery: false
-    property int batteryLevel: 0
-    property bool batteryCharging: false
+    // ── WiFi / Bluetooth / Battery state (via SystemStatusService) ──
+    readonly property int wifiSignal: Root.SystemStatusService.wifiSignal
+    readonly property bool btPowered: Root.SystemStatusService.btEnabled
+    readonly property bool hasBattery: Root.SystemStatusService.hasBattery
+    readonly property int batteryLevel: Root.SystemStatusService.batteryLevel
+    readonly property bool batteryCharging: Root.SystemStatusService.batteryCharging
 
     // ── Volume state (via AudioService) ──
     readonly property real currentVolume: Root.AudioService.sinkVolume
@@ -69,92 +65,11 @@ Item {
         return "󰁹"
     }
 
-    // WiFi: nmcli CLI
-    Process {
-        id: wifiProc
-        command: ["nmcli", "-t", "-f", "ACTIVE,SIGNAL", "dev", "wifi"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var lines = text.trim().split("\n")
-                var signal = -1
-                for (var i = 0; i < lines.length; i++) {
-                    if (lines[i].startsWith("yes:")) {
-                        signal = parseInt(lines[i].split(":")[1])
-                        break
-                    }
-                }
-                root.wifiSignal = signal
-            }
-        }
-    }
-
-    // Bluetooth: bluetoothctl CLI
-    Process {
-        id: btProc
-        command: ["bluetoothctl", "show"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.btPowered = text.includes("Powered: yes")
-            }
-        }
-    }
-
-    // Battery: check sysfs existence
-    Process {
-        id: batteryCheckProc
-        command: ["sh", "-c", "test -e /sys/class/power_supply/BAT0/capacity && echo yes || echo no"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.hasBattery = text.trim() === "yes"
-                if (root.hasBattery) batteryReadProc.running = true
-            }
-        }
-    }
-
-    // Battery: read capacity from sysfs
-    Process {
-        id: batteryReadProc
-        command: ["cat", "/sys/class/power_supply/BAT0/capacity"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var val = parseInt(text.trim())
-                if (!isNaN(val)) root.batteryLevel = val
-            }
-        }
-    }
-
-    // Battery: charging status check
-    Process {
-        id: batteryStatusProc
-        command: ["cat", "/sys/class/power_supply/BAT0/status"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.batteryCharging = text.trim() === "Charging" || text.trim() === "Full"
-            }
-        }
-    }
-
     // Control center toggle (click handler)
     Process {
         id: ccToggleProc
         command: ["qs", "ipc", "call", "controlcenter", "toggle"]
         stdout: StdioCollector { }
-    }
-
-    // ── Polling timer for CLI status updates (every 5 seconds) ──
-    Timer {
-        interval: 5000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            wifiProc.running = true
-            btProc.running = true
-            if (root.hasBattery) {
-                batteryReadProc.running = true
-                batteryStatusProc.running = true
-            }
-        }
     }
 
     // ── Clock timer (every 30 seconds — close enough for HH:mm accuracy) ──
@@ -165,9 +80,6 @@ Item {
         triggeredOnStart: true
         onTriggered: root.timeText = Qt.formatDateTime(new Date(), "HH:mm")
     }
-
-    // ── Init: check battery existence ──
-    Component.onCompleted: batteryCheckProc.running = true
 
     // ── UI: clickable status row ──
     MouseArea {

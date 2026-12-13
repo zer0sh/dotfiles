@@ -7,28 +7,30 @@ import "../.." as Root
 Scope {
     id: backgroundScope
 
-    property string currentWallpaper: ""
+    property string currentWallpaper: Root.Theme.currentWallpaper
     property bool isAnimating: false
 
     signal requestChange(string cleanPath)
     signal requestPreview(string cleanPath)
     signal requestWallpaperPicker()
 
-    // ── Leer el fondo configurado al inicio ──────────────────────
+    // Fallback solo si no existe ~/.config/themes/current/wallpaper
     Process {
-        id: readWallProc
-        command: ["/bin/sh", "-c", "cat ~/.config/themes/current/wallpaper 2>/dev/null || find /home/zero/Pictures/walls -maxdepth 1 -type f 2>/dev/null | head -n 1"]
+        id: fallbackWallProc
+        command: ["/bin/sh", "-c", "find /home/zero/Pictures/walls -maxdepth 1 -type f 2>/dev/null | head -n 1"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var w = text.trim();
-                if (w !== "") {
+                if (w !== "" && backgroundScope.currentWallpaper === "") {
                     backgroundScope.currentWallpaper = w;
                 }
             }
         }
     }
 
-    Component.onCompleted: readWallProc.running = true
+    Component.onCompleted: {
+        if (currentWallpaper === "") fallbackWallProc.running = true;
+    }
 
     // ── Procesos para persistir y ejecutar Matugen ──────────────
     Process {

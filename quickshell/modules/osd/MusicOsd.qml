@@ -4,13 +4,12 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Services.Mpris
 import "../.." as Root
 
 Scope {
     id: musicOsd
 
-    property MprisPlayer _player: null
+    readonly property var _player: Root.MprisService.activePlayer
     property QtObject miniPlayerRef: null
     property string _lastTrackKey: ""
     property bool _lastPlayingState: false
@@ -30,57 +29,26 @@ Scope {
         }
     }
 
-    // Discovery poll to catch media players starting/closing
-    Timer {
-        interval: 8000
-        running: true
-        repeat: true
-        onTriggered: musicOsd._refreshPlayer()
-    }
-
     Connections {
-        target: musicOsd._player
-
-        function onPostTrackChanged() { musicOsd._refreshPlayer() }
-        function onTrackTitleChanged() { musicOsd._refreshPlayer() }
-        function onTrackArtistChanged() { musicOsd._refreshPlayer() }
-        function onTrackAlbumChanged() { musicOsd._refreshPlayer() }
-        function onTrackArtUrlChanged() { musicOsd._refreshPlayer() }
-        function onPlaybackStateChanged() { musicOsd._refreshPlayer() }
-        function onIsPlayingChanged() { musicOsd._refreshPlayer() }
+        target: Root.MprisService
+        function onTrackOrStateChanged() { musicOsd._checkTrackOsd() }
     }
+
+    on_PlayerChanged: _checkTrackOsd()
 
     Component.onCompleted: {
-        _refreshPlayer()
+        Root.MprisService.refresh()
+        _checkTrackOsd()
         _isInitialized = true
     }
 
-    function _refreshPlayer() {
-        var oldPlayer = _player
-        var list = Mpris.players ? Mpris.players.values : null
-        var newPlayer = null
-
-        if (list && list.length > 0) {
-            for (var i = 0; i < list.length; i++) {
-                var p = list[i]
-                if (p && p.isPlaying) {
-                    newPlayer = p
-                    break
-                }
-            }
-            if (!newPlayer) newPlayer = list[0]
-        }
-
+    function _checkTrackOsd() {
         var miniBlocked = miniPlayerRef && miniPlayerRef.panelVisible && (miniPlayerRef.currentMode === undefined || miniPlayerRef.currentMode === "music")
-
-        if (newPlayer !== oldPlayer) {
-            _player = newPlayer
-        }
 
         if (_player) {
             var trackTitle = _player.trackTitle || ""
             var trackArtist = _player.trackArtist || ""
-            var isPlaying = _player.isPlaying || (_player.playbackState === MprisPlaybackState.Playing)
+            var isPlaying = Root.MprisService.isPlaying
             var currentKey = (_player.identity || "") + "::" + trackTitle + "::" + trackArtist
 
             var trackChanged = (currentKey !== _lastTrackKey && trackTitle !== "")

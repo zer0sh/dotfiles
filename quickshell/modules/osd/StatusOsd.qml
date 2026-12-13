@@ -69,14 +69,23 @@ Scope {
         }
 
         function checkCaps(): void {
-            if (!capsProc.running)
-                capsProc.running = true;
+            capsDelayTimer.restart();
         }
     }
 
-    // ── Caps Lock Watcher ───────────────────────────────────────────
+    // ── Caps Lock Watcher (event-driven via Hyprland bindnl) ────────
     property bool capsLock: false
     property bool _capsReady: false
+
+    Timer {
+        id: capsDelayTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (!capsProc.running)
+                capsProc.running = true
+        }
+    }
 
     Process {
         id: capsProc
@@ -105,17 +114,7 @@ Scope {
         }
     }
 
-    // Gentle fallback check (primary trigger is event-driven via Hyprland bindnl on Caps_Lock)
-    Timer {
-        interval: 5000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!capsProc.running)
-                capsProc.running = true
-        }
-    }
+    Component.onCompleted: capsProc.running = true
 
     // ── Startup delay so initial values don't pop up ────────────────
     property bool _ready: false

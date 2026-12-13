@@ -104,17 +104,6 @@ Scope {
     }
 
     Process {
-        id: readCurrentWallProc
-        command: ["/bin/sh", "-c", "cat ~/.config/themes/current/wallpaper 2>/dev/null || find /home/zero/Pictures/walls -maxdepth 1 -type f 2>/dev/null | head -n 1"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var w = text.trim();
-                if (w !== "") launcher.currentWallpaper = w;
-            }
-        }
-    }
-
-    Process {
         id: listWallsProc
         command: ["find", "/home/zero/Pictures/walls", "-maxdepth", "1", "-type", "f",
             "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png",
@@ -158,7 +147,9 @@ Scope {
     }
 
     function refreshWallpapers() {
-        readCurrentWallProc.running = true;
+        if (Root.Theme.currentWallpaper !== "") {
+            launcher.currentWallpaper = Root.Theme.currentWallpaper;
+        }
         listWallsProc.running = true;
     }
 
@@ -233,19 +224,6 @@ Scope {
     }
 
     Process {
-        id: customAccentReadProc
-        command: ["/bin/sh", "-c", "cat ~/.config/quickshell/custom-accent 2>/dev/null || echo '#FF2B44'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var c = text.trim();
-                if (c !== "" && c.charAt(0) === "#") {
-                    Root.Theme.customAccent = c;
-                }
-            }
-        }
-    }
-
-    Process {
         id: customAccentApplyProc
     }
 
@@ -259,19 +237,6 @@ Scope {
         }
         customAccentApplyProc.command = ["/bin/sh", "-c", "printf '%s\\n' '" + colorHex + "' > ~/.config/quickshell/custom-accent && /home/zero/.config/quickshell/scripts/apply-theme.sh custom"];
         customAccentApplyProc.running = true;
-    }
-
-    Process {
-        id: matugenSchemeReadProc
-        command: ["/bin/sh", "-c", "cat ~/.config/themes/current/scheme_type 2>/dev/null || echo 'scheme-vibrant'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var s = text.trim();
-                if (s !== "") {
-                    launcher.activeMatugenScheme = s;
-                }
-            }
-        }
     }
 
     Process {
@@ -306,8 +271,7 @@ Scope {
     function openThemes() {
         searchText = "/theme ";
         panelVisible = true;
-        matugenSchemeReadProc.running = true;
-        customAccentReadProc.running = true;
+        launcher.activeMatugenScheme = Root.Theme.activeMatugenScheme;
         var curIdx = 0;
         for (var i = 0; i < themesList.length; i++) {
             if (themesList[i].id === Root.Theme.currentTheme) {
@@ -840,7 +804,7 @@ Scope {
         appsReadProc.running = true;
         refreshWallpapers();
         shaderCurrentProc.running = true;
-        matugenSchemeReadProc.running = true;
+        launcher.activeMatugenScheme = Root.Theme.activeMatugenScheme;
     }
 
     // ── IPC Handlers ─────────────────────────────────────────────

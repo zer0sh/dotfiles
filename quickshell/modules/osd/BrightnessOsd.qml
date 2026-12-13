@@ -10,33 +10,13 @@ import "../.." as Root
 Scope {
     id: brightnessOsd
 
-    property real brightness: 1.0
-    readonly property int brightnessPercent: Math.round(brightness * 100)
-    property bool _ready: false
+    readonly property real brightness: Root.BrightnessService.brightness
+    readonly property int brightnessPercent: Root.BrightnessService.brightnessPercent
 
-    Process {
-        id: readProc
-        command: ["brightnessctl", "--class=backlight", "-m"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var parts = text.trim().split(",");
-                if (parts.length >= 5) {
-                    var current = parseFloat(parts[2]);
-                    var max = parseFloat(parts[4]);
-                    if (!isNaN(current) && !isNaN(max) && max > 0) {
-                        var newBrightness = Math.min(1.0, Math.max(0.0, current / max));
-                        if (brightnessOsd._ready) {
-                            if (Math.abs(newBrightness - brightnessOsd.brightness) > 0.005) {
-                                brightnessOsd.brightness = newBrightness;
-                                osdWin.showOsd();
-                            }
-                        } else {
-                            brightnessOsd.brightness = newBrightness;
-                            brightnessOsd._ready = true;
-                        }
-                    }
-                }
-            }
+    Connections {
+        target: Root.BrightnessService
+        function onExternalChanged() {
+            osdWin.showOsd();
         }
     }
 
@@ -44,15 +24,7 @@ Scope {
         target: "brightness"
 
         function check(): void {
-            if (!readProc.running) {
-                readProc.running = true;
-            }
-        }
-    }
-
-    Component.onCompleted: {
-        if (!readProc.running) {
-            readProc.running = true;
+            Root.BrightnessService.refresh();
         }
     }
 

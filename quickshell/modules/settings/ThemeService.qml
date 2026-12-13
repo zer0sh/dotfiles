@@ -14,7 +14,7 @@ QtObject {
         return "preset";
     }
 
-    property string activeMatugenScheme: "scheme-vibrant"
+    property string activeMatugenScheme: Root.Theme.activeMatugenScheme
     property string lastPreset: {
         if (Root.Theme.currentTheme !== "matugen" && Root.Theme.currentTheme !== "custom") {
             return Root.Theme.currentTheme;
@@ -87,34 +87,6 @@ QtObject {
         { name: "Purple", hex: "#7C4DFF" },
         { name: "Pink", hex: "#FF4081" }
     ]
-
-    // ── Readers ──────────────────────────────────────────────────
-    property Process schemeReadProc: Process {
-        id: schemeReadProc
-        command: ["/bin/sh", "-c", "cat ~/.config/themes/current/scheme_type 2>/dev/null || echo 'scheme-vibrant'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var s = text.trim();
-                if (s !== "") {
-                    themeService.activeMatugenScheme = s;
-                }
-            }
-        }
-    }
-
-    property Process accentReadProc: Process {
-        id: accentReadProc
-        command: ["/bin/sh", "-c", "cat ~/.config/quickshell/custom-accent 2>/dev/null || echo '#FF2B44'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var acc = text.trim();
-                if (acc !== "" && acc.charAt(0) === "#") {
-                    themeService.customAccent = acc;
-                    Root.Theme.customAccent = acc;
-                }
-            }
-        }
-    }
 
     // ── Executors ────────────────────────────────────────────────
     property Process actionProc: Process {
@@ -212,8 +184,6 @@ QtObject {
     }
 
     Component.onCompleted: {
-        schemeReadProc.running = true;
-        accentReadProc.running = true;
         readPalette();
     }
 }

@@ -13,12 +13,16 @@ QtObject {
     // ── Active theme name ──────────────────────────────────────────
     property string currentTheme: "matugen"
     property string customAccent: "#FF2B44"
+    property string activeMatugenScheme: "scheme-vibrant"
+    property string currentWallpaper: ""
 
     property IpcHandler ipcHandler: IpcHandler {
         target: "theme"
         function reload(): void {
-            themeReadProc.running = true
-            accentReadProc.running = true
+            themeFile.reload()
+            accentFile.reload()
+            schemeFile.reload()
+            wallpaperFile.reload()
             Local.MatugenPalette.reload()
         }
         function setTheme(name: string): void {
@@ -30,36 +34,57 @@ QtObject {
         }
     }
 
-    property Process themeReadProc: Process {
-        id: themeReadProc
-        command: ["/bin/sh", "-c", "cat ~/.config/quickshell/current-theme 2>/dev/null || true"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var theme = text.trim()
-                if (theme !== "") {
-                    console.log("[Theme.qml] Loaded saved theme on startup:", theme)
-                    themeSingleton.currentTheme = theme
-                }
+    property FileView themeFile: FileView {
+        path: "/home/zero/.config/quickshell/current-theme"
+        blockLoading: true
+        watchChanges: true
+        onLoaded: {
+            var theme = text().trim()
+            if (theme !== "") {
+                console.log("[Theme.qml] Loaded saved theme on startup:", theme)
+                themeSingleton.currentTheme = theme
             }
         }
+        onFileChanged: reload()
     }
 
-    property Process accentReadProc: Process {
-        id: accentReadProc
-        command: ["/bin/sh", "-c", "cat ~/.config/quickshell/custom-accent 2>/dev/null || true"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var acc = text.trim()
-                if (acc !== "" && acc.charAt(0) === "#") {
-                    customAccent = acc
-                }
+    property FileView accentFile: FileView {
+        path: "/home/zero/.config/quickshell/custom-accent"
+        blockLoading: true
+        watchChanges: true
+        onLoaded: {
+            var acc = text().trim()
+            if (acc !== "" && acc.charAt(0) === "#") {
+                themeSingleton.customAccent = acc
             }
         }
+        onFileChanged: reload()
     }
 
-    Component.onCompleted: {
-        themeReadProc.running = true
-        accentReadProc.running = true
+    property FileView schemeFile: FileView {
+        path: "/home/zero/.config/themes/current/scheme_type"
+        blockLoading: true
+        watchChanges: true
+        onLoaded: {
+            var s = text().trim()
+            if (s !== "") {
+                themeSingleton.activeMatugenScheme = s
+            }
+        }
+        onFileChanged: reload()
+    }
+
+    property FileView wallpaperFile: FileView {
+        path: "/home/zero/.config/themes/current/wallpaper"
+        blockLoading: true
+        watchChanges: true
+        onLoaded: {
+            var w = text().trim()
+            if (w !== "") {
+                themeSingleton.currentWallpaper = w
+            }
+        }
+        onFileChanged: reload()
     }
 
     // ── Theme definitions ──────────────────────────────────────────

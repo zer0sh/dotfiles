@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Mpris
 import "../.." as Root
 
 Rectangle {
@@ -11,7 +10,7 @@ Rectangle {
     implicitHeight: 152
     implicitWidth: 320
 
-    property MprisPlayer _player: null
+    readonly property var _player: Root.MprisService.activePlayer
     property bool panelVisible: false
     property real livePosition: 0.0
 
@@ -50,7 +49,7 @@ Rectangle {
         triggeredOnStart: true
         repeat: true
         onTriggered: {
-            root._refreshPlayer()
+            Root.MprisService.refresh()
             if (root._player && !posProc.running) {
                 posProc.running = true
             }
@@ -76,28 +75,12 @@ Rectangle {
 
     onPanelVisibleChanged: {
         if (panelVisible) {
-            _refreshPlayer()
+            Root.MprisService.refresh()
             if (_player && !posProc.running) posProc.running = true
         }
     }
 
-    Component.onCompleted: _refreshPlayer()
-
-    function _refreshPlayer() {
-        var list = Mpris.players ? Mpris.players.values : null
-        if (!list || list.length === 0) {
-            _player = null
-            return
-        }
-        for (var i = 0; i < list.length; i++) {
-            var p = list[i]
-            if (p && p.isPlaying) {
-                _player = p
-                return
-            }
-        }
-        _player = list[0]
-    }
+    Component.onCompleted: Root.MprisService.refresh()
 
     function playerAppTarget() {
         if (!_player) return ""
@@ -256,7 +239,7 @@ Rectangle {
             readonly property real progress: (_player && _player.length > 0)
                 ? Math.min(Math.max(effectivePos / _player.length, 0.0), 1.0)
                 : 0.0
-            readonly property bool isPlaying: _player !== null && (_player.isPlaying || _player.playbackState === MprisPlaybackState.Playing)
+            readonly property bool isPlaying: Root.MprisService.isPlaying
             property real wavePhase: 0.0
 
             NumberAnimation on wavePhase {
@@ -352,7 +335,7 @@ Rectangle {
 
                 Text {
                     anchors.centerIn: parent
-                    text: _player && _player.playbackState === MprisPlaybackState.Playing ? "pause" : "play_arrow"
+                    text: Root.MprisService.isPlaying ? "pause" : "play_arrow"
                     font.family: Root.Theme.iconFont
                     font.pixelSize: 24
                     color: Root.Theme.tileActiveText

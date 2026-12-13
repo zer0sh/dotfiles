@@ -2899,11 +2899,8 @@ Scope {
                                                     from: 5
                                                     to: 100
                                                     stepSize: 5
-                                                    value: 75
-                                                    onMoved: {
-                                                        sysCmdProc.command = ["brightnessctl", "set", Math.round(value) + "%"]
-                                                        sysCmdProc.running = true
-                                                    }
+                                                    value: Root.BrightnessService.brightnessPercent
+                                                    onMoved: Root.BrightnessService.setBrightness(value / 100.0)
 
                                                     background: Rectangle {
                                                         x: sysBrightSlider.leftPadding

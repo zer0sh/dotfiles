@@ -18,18 +18,18 @@ Scope {
     property bool _panelOpen: false
     property string currentPage: "main"
 
-    property string wifiStatus: ""
-    property string btDeviceName: ""
-    property bool wifiEnabled: true
-    property bool btEnabled: true
-    property int btConnectedCount: 0
+    readonly property string wifiStatus: Root.SystemStatusService.wifiStatus
+    readonly property string btDeviceName: Root.SystemStatusService.btDeviceName
+    readonly property bool wifiEnabled: Root.SystemStatusService.wifiEnabled
+    readonly property bool btEnabled: Root.SystemStatusService.btEnabled
+    readonly property int btConnectedCount: Root.SystemStatusService.btConnectedCount
     readonly property bool dndEnabled: Notifications.NotificationService.dndEnabled
     property bool caffeineEnabled: false
     property string powerProfile: "balanced"
     property bool nightLightEnabled: false
     property string shaderName: "Off"
     readonly property bool airplaneModeEnabled: !wifiEnabled && !btEnabled
-    property bool brightnessAvailable: false
+    readonly property bool brightnessAvailable: Root.BrightnessService.available
     property QtObject powerMenuRef: null
     signal settingsClicked()
 
@@ -48,15 +48,12 @@ Scope {
         if (panelVisible) {
             _showing = true
             _panelOpen = true
-            wifiStatusProc.running = true
-            btStatusProc.running = true
-            btConnectedProc.running = true
-            brightnessCheckProc.running = true
+            Root.SystemStatusService.refresh()
+            Root.BrightnessService.refresh()
             powerProfileProc.running = true
             shaderStatusProc.running = true
             caffeineCheckProc.running = true
             nightLightCheckProc.running = true
-            dndCheckProc.running = true
         } else {
             if (_edgePanelRef) {
                 _edgePanelRef.close()
@@ -68,89 +65,9 @@ Scope {
         }
     }
 
-    // ── Status processes ──────────────────────────────────────────
+    // ── Status processes (WiFi/BT handled by Root.SystemStatusService) ──
 
-    // WiFi: nmcli -t -f TYPE,STATE,CONNECTION device
-    Process {
-        id: wifiStatusProc
-        command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var lines = text.trim().split("\n");
-                var found = false;
-                for (var i = 0; i < lines.length; i++) {
-                    // Some lines may have escaped colons; split on unescaped ":"
-                    var parts = lines[i].split(":");
-                    if (parts.length >= 1 && parts[0] === "wifi") {
-                        found = true;
-                        var state = parts.length >= 2 ? parts[1] : "";
-                        var conn = parts.length >= 3 ? parts.slice(2).join(":") : "";
-                        if (state === "connected" || state === "connecting (getting IP address)" || state.startsWith("connecting")) {
-                            controlCenter.wifiEnabled = true;
-                            controlCenter.wifiStatus = conn !== "" ? conn : "Connected";
-                        } else if (state === "unavailable" || state === "unmanaged") {
-                            controlCenter.wifiEnabled = false;
-                            controlCenter.wifiStatus = "";
-                        } else {
-                            controlCenter.wifiEnabled = true;
-                            controlCenter.wifiStatus = "";
-                        }
-                        break;
-                    }
-                }
-                if (!found) {
-                    controlCenter.wifiEnabled = false;
-                    controlCenter.wifiStatus = "";
-                }
-            }
-        }
-    }
-
-    // BT: bluetoothctl show
-    Process {
-        id: btStatusProc
-        command: ["bluetoothctl", "show"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                controlCenter.btEnabled = text.includes("Powered: yes");
-            }
-        }
-    }
-
-    // BT connected count: bluetoothctl devices Connected
-    Process {
-        id: btConnectedProc
-        command: ["bluetoothctl", "devices", "Connected"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var lines = text.trim().split("\n");
-                var count = 0;
-                var firstName = "";
-                for (var i = 0; i < lines.length; i++) {
-                    var trimmed = lines[i].trim();
-                    if (trimmed.startsWith("Device")) {
-                        count++;
-                        if (firstName === "") {
-                            firstName = trimmed.replace(/^Device\s+\S+\s+/, "");
-                        }
-                    }
-                }
-                controlCenter.btConnectedCount = count;
-                controlCenter.btDeviceName = firstName;
-            }
-        }
-    }
-
-    // Brightness hardware detection
-    Process {
-        id: brightnessCheckProc
-        command: ["brightnessctl", "--class=backlight", "-l"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                controlCenter.brightnessAvailable = text.trim() !== ""
-            }
-        }
-    }
+    // Brightness hardware detection handled by Root.BrightnessService
 
     // ── Toggle actions ────────────────────────────────────────────
 
@@ -167,25 +84,25 @@ Scope {
     Process {
         id: wifiToggleProc
         command: ["nmcli", "radio", "wifi", controlCenter.wifiEnabled ? "off" : "on"]
-        onExited: wifiStatusProc.running = true
+        onExited: Root.SystemStatusService.refresh()
     }
 
     Process {
         id: btToggleProc
         command: ["bluetoothctl", "power", controlCenter.btEnabled ? "off" : "on"]
-        onExited: btStatusProc.running = true
+        onExited: Root.SystemStatusService.refresh()
     }
 
     Process {
         id: airplaneWifiProc
         command: ["nmcli", "radio", "wifi", controlCenter.airplaneModeEnabled ? "on" : "off"]
-        onExited: wifiStatusProc.running = true
+        onExited: Root.SystemStatusService.refresh()
     }
 
     Process {
         id: airplaneBtProc
         command: ["bluetoothctl", "power", controlCenter.airplaneModeEnabled ? "on" : "off"]
-        onExited: btStatusProc.running = true
+        onExited: Root.SystemStatusService.refresh()
     }
 
     function toggleAirplane() {
@@ -194,8 +111,8 @@ Scope {
         airplaneBtProc.command = ["bluetoothctl", "power", next ? "off" : "on"]
         airplaneWifiProc.running = true
         airplaneBtProc.running = true
-        controlCenter.wifiEnabled = !next
-        controlCenter.btEnabled = !next
+        Root.SystemStatusService.wifiEnabled = !next
+        Root.SystemStatusService.btEnabled = !next
     }
 
     // Power profiles provided by power-profiles-daemon / GNOME.
@@ -268,15 +185,6 @@ Scope {
     }
 
     Process {
-        id: dndCheckProc
-        command: ["/bin/sh", "-c", "test -f ~/.cache/dnd-mode"]
-        Component.onCompleted: running = true
-        onExited: (code) => {
-            Notifications.NotificationService.dndEnabled = (code === 0)
-        }
-    }
-
-    Process {
         id: dndFileProc
     }
 
@@ -321,7 +229,6 @@ Scope {
     }
 
     function syncDnd() {
-        dndCheckProc.running = true
         updateWaybar(1)
         updateWaybar(11)
     }
@@ -398,10 +305,8 @@ Scope {
         running: controlCenter.panelVisible
         repeat: true
         onTriggered: {
-            wifiStatusProc.running = true
-            btStatusProc.running = true
-            btConnectedProc.running = true
-            brightnessCheckProc.running = true
+            Root.SystemStatusService.refresh()
+            Root.BrightnessService.refresh()
             shaderStatusProc.running = true
         }
     }
@@ -515,16 +420,19 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-            readonly property real _maxSlide: 80.0
-            readonly property real _initialScalePrimary: 0.76
-            readonly property real _initialScaleSecondary: 0.86
+            readonly property real _maxSlide: 48.0
+            readonly property real _targetWidth: Root.Theme.panelWidth
+            readonly property real _targetHeight: pageContainer.height + 32
+            readonly property real _seedWidth: Math.min(_targetWidth, 240)
+            readonly property real _seedHeight: Math.min(_targetHeight, 48)
+            readonly property real _seedRadius: 24
 
             property real _slideY: -_maxSlide
-            property real _scaleY: _initialScalePrimary
-            property real _scaleX: _initialScaleSecondary
+            property real _morphW: 0.0
+            property real _morphH: 0.0
+            property real _morphR: 0.0
             property real _opacity: 0.0
             property real _dimOpacity: 0.0
-            property real _contentScale: 0.92
             property real _contentOpacity: 0.0
 
             Component.onCompleted: {
@@ -549,7 +457,7 @@ Scope {
                 }
             }
 
-            // Expressive Spatial spring bounce
+            // Criolle Pill Expressive Spatial spring morph
             ParallelAnimation {
                 id: appearAnim
 
@@ -562,24 +470,32 @@ Scope {
                 }
 
                 NumberAnimation {
-                    target: panelWindow; property: "_scaleY"
-                    from: panelWindow._initialScalePrimary; to: 1.0
+                    target: panelWindow; property: "_morphW"
+                    from: 0.0; to: 1.0
+                    duration: Root.Theme.animDuration - 30
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Root.Theme.curvePanelOpen
+                }
+
+                NumberAnimation {
+                    target: panelWindow; property: "_morphH"
+                    from: 0.0; to: 1.0
                     duration: Root.Theme.animDuration
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: Root.Theme.curvePanelOpen
                 }
 
                 NumberAnimation {
-                    target: panelWindow; property: "_scaleX"
-                    from: panelWindow._initialScaleSecondary; to: 1.0
+                    target: panelWindow; property: "_morphR"
+                    from: 0.0; to: 1.0
                     duration: Root.Theme.animDuration
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Root.Theme.curvePanelOpen
+                    easing.bezierCurve: Root.Theme.curveEmphasizedDecel
                 }
 
                 NumberAnimation {
                     target: panelWindow; property: "_opacity"
-                    from: 0.0; to: 1.0; duration: 220
+                    from: 0.0; to: 1.0; duration: 180
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: Root.Theme.curveEmphasizedDecel
                 }
@@ -591,14 +507,8 @@ Scope {
                     easing.bezierCurve: Root.Theme.curveEmphasizedDecel
                 }
 
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: panelWindow; property: "_contentScale"
-                        from: 0.92; to: 1.0
-                        duration: Root.Theme.animDuration
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Root.Theme.curvePanelOpen
-                    }
+                SequentialAnimation {
+                    PauseAnimation { duration: 55 }
                     NumberAnimation {
                         target: panelWindow; property: "_contentOpacity"
                         from: 0.0; to: 1.0; duration: 220
@@ -613,14 +523,8 @@ Scope {
                 id: dismissAnim
                 ParallelAnimation {
                     NumberAnimation {
-                        target: panelWindow; property: "_contentScale"
-                        to: 0.92; duration: Root.Theme.animDurationFast
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Root.Theme.curvePanelClose
-                    }
-                    NumberAnimation {
                         target: panelWindow; property: "_contentOpacity"
-                        to: 0.0; duration: 140
+                        to: 0.0; duration: 110
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Root.Theme.curvePanelClose
                     }
@@ -631,14 +535,20 @@ Scope {
                         easing.bezierCurve: Root.Theme.curvePanelClose
                     }
                     NumberAnimation {
-                        target: panelWindow; property: "_scaleY"
-                        to: panelWindow._initialScalePrimary; duration: Root.Theme.animDurationFast
+                        target: panelWindow; property: "_morphW"
+                        to: 0.0; duration: Root.Theme.animDurationFast
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Root.Theme.curvePanelClose
                     }
                     NumberAnimation {
-                        target: panelWindow; property: "_scaleX"
-                        to: panelWindow._initialScaleSecondary; duration: Root.Theme.animDurationFast
+                        target: panelWindow; property: "_morphH"
+                        to: 0.0; duration: Root.Theme.animDurationFast
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Root.Theme.curvePanelClose
+                    }
+                    NumberAnimation {
+                        target: panelWindow; property: "_morphR"
+                        to: 0.0; duration: Root.Theme.animDurationFast
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Root.Theme.curvePanelClose
                     }
@@ -683,63 +593,62 @@ Scope {
                 }
             }
 
-            // ── Contenedor Flotante Estilo Isla Superior ──
+            // ── Contenedor Flotante Estilo Isla Superior (Criolle Pill Morph) ──
             Item {
                 id: floatingCardWrapper
                 z: 10
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: Root.Theme.shelfHeight + 14
-                width: Root.Theme.panelWidth
-                height: pageContainer.height + 32
+                width: Math.max(1, panelWindow._seedWidth + (panelWindow._targetWidth - panelWindow._seedWidth) * panelWindow._morphW)
+                height: Math.max(1, panelWindow._seedHeight + (panelWindow._targetHeight - panelWindow._seedHeight) * panelWindow._morphH)
                 opacity: panelWindow._opacity
+                clip: true
 
-                Behavior on height { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                Behavior on height {
+                    enabled: !appearAnim.running && !dismissAnim.running
+                    NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
+                }
 
-                transformOrigin: Item.Top
-                transform: [
-                    Translate {
-                        y: (appearAnim.running || dismissAnim.running) ? panelWindow._slideY : 0.0
-                    },
-                    Scale {
-                        origin.x: floatingCardWrapper.width / 2
-                        origin.y: 0
-                        xScale: (appearAnim.running || dismissAnim.running) ? panelWindow._scaleX : 1.0
-                        yScale: (appearAnim.running || dismissAnim.running) ? panelWindow._scaleY : 1.0
-                    }
-                ]
+                transform: Translate {
+                    y: (appearAnim.running || dismissAnim.running) ? panelWindow._slideY : 0.0
+                }
 
                 // Fondo flotante unificado simétrico
                 Rectangle {
                     id: floatingCardBg
                     anchors.fill: parent
-                    radius: 28
+                    radius: Math.max(0, panelWindow._seedRadius + (28 - panelWindow._seedRadius) * panelWindow._morphR)
                     color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.78)
                     border.width: 1.5
                     border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.60)
                 }
 
                 Item {
-                    id: panel
+                    id: contentClip
                     anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    anchors.topMargin: 16
-                    anchors.bottomMargin: 16
                     clip: true
 
-                    // Bloquear clics para que no lleguen al fondo
-                    MouseArea {
-                        anchors.fill: parent
-                    }
-
                     Item {
-                        id: pageContainer
-                        width: panel.width
-                        height: mainPage.height
+                        id: panel
                         anchors.top: parent.top
-                        scale: panelWindow._contentScale
-                        opacity: panelWindow._contentOpacity
+                        anchors.topMargin: 16
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: panelWindow._targetWidth - 32
+                        height: pageContainer.height
+                        clip: true
+
+                        // Bloquear clics para que no lleguen al fondo
+                        MouseArea {
+                            anchors.fill: parent
+                        }
+
+                        Item {
+                            id: pageContainer
+                            width: panel.width
+                            height: mainPage.height
+                            anchors.top: parent.top
+                            opacity: panelWindow._contentOpacity
 
                     // MAIN PAGE
                     Item {
@@ -1020,13 +929,12 @@ Scope {
 
                                     CircleToggle {
                                         Layout.fillWidth: true
-                                        active: true
-                                        icon: "wallpaper"
-                                        label: "Wallpaper"
-                                        onClicked: {
-                                            controlCenter.panelVisible = false
-                                            launchWallpaperProc.running = true
-                                        }
+                                        active: Root.GadgetsManager.isEnabled("capturetool")
+                                        icon: "screenshot"
+                                        label: "Capture"
+                                        hasDetail: true
+                                        onClicked: Root.GadgetsManager.toggle("capturetool")
+                                        onDetailClicked: controlCenter.currentPage = "capture"
                                     }
                                 }
 
@@ -1120,7 +1028,7 @@ Scope {
 
                         onBack: {
                             controlCenter.currentPage = "main"
-                            wifiStatusProc.running = true
+                            Root.SystemStatusService.refresh()
                         }
                     }
 
@@ -1150,8 +1058,7 @@ Scope {
 
                         onBack: {
                             controlCenter.currentPage = "main"
-                            btStatusProc.running = true
-                            btConnectedProc.running = true
+                            Root.SystemStatusService.refresh()
                         }
                     }
 
@@ -1215,9 +1122,39 @@ Scope {
                             controlCenter.currentPage = "main"
                         }
                     }
+
+                    // CAPTURE SUB-PAGE
+                    CaptureSection {
+                        width: pageContainer.width
+                        height: pageContainer.height
+                        controlCenterRef: controlCenter
+                        x: controlCenter.currentPage === "capture" ? 0 : pageContainer.width
+                        opacity: controlCenter.currentPage === "capture" ? 1.0 : 0.0
+                        visible: opacity > 0.001
+
+                        Behavior on x {
+                            NumberAnimation {
+                                duration: Root.Theme.animDuration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Root.Theme.curveEmphasizedDecel
+                            }
+                        }
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Root.Theme.animDuration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Root.Theme.curveEmphasizedDecel
+                            }
+                        }
+
+                        onBack: {
+                            controlCenter.currentPage = "main"
+                        }
+                    }
                 }
             }
         }
     }
+}
 }
 }

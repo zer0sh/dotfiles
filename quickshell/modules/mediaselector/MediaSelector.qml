@@ -5,7 +5,6 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Services.Mpris
 import "../.." as Root
 
 // Media Source Selector — Dynamic Island style anchored to Waybar center
@@ -251,7 +250,7 @@ Scope {
 
                                 // List of active MPRIS players
                                 Repeater {
-                                    model: Mpris.players ? Mpris.players.values : []
+                                    model: Root.MprisService.players
 
                                     delegate: Rectangle {
                                         required property var modelData
@@ -364,7 +363,7 @@ Scope {
                                 Item {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 70
-                                    visible: !Mpris.players || Mpris.players.values.length === 0
+                                    visible: !Root.MprisService.hasPlayers
 
                                     ColumnLayout {
                                         anchors.centerIn: parent
