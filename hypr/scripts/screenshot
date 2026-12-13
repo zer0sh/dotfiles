@@ -4,7 +4,21 @@ mkdir -p "$DIR"
 FILE="$DIR/screenshot_$(date +%Y%m%d_%H%M%S).png"
 
 if [ "$1" = "area" ]; then
-    grim -g "$(slurp)" "$FILE"
+    exec 9>"/tmp/hypr-screenshot.select.lock"
+    if ! flock -n 9; then
+        notify-send "Screenshot" "An area selection is already open"
+        exit 1
+    fi
+    # slurp blocks forever when stdin is a pipe (e.g. launched from Quickshell)
+    REGION=$(slurp < /dev/null)
+    # Release and close lock FD before grim/wl-copy (wl-copy forks and would inherit FD 9)
+    flock -u 9
+    exec 9>&-
+    if [ -z "$REGION" ]; then
+        notify-send "Screenshot" "Selection cancelled"
+        exit 1
+    fi
+    grim -g "$REGION" "$FILE"
 else
     grim "$FILE"
 fi

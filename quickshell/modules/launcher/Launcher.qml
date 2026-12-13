@@ -4,7 +4,6 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Services.Mpris
 import "../.." as Root
 
 Scope {
@@ -628,25 +627,9 @@ Scope {
         });
     }
 
-    // ── MPRIS Music Player State ────────────────────────────────
-    property MprisPlayer _mprisPlayer: null
+    // ── MPRIS Music Player State (via MprisService) ───────────
+    readonly property var _mprisPlayer: Root.MprisService.activePlayer
     property real _liveMusicPos: 0.0
-
-    function _refreshMpris() {
-        var list = Mpris.players ? Mpris.players.values : null;
-        if (!list || list.length === 0) {
-            _mprisPlayer = null;
-            return;
-        }
-        for (var i = 0; i < list.length; i++) {
-            var p = list[i];
-            if (p && p.isPlaying) {
-                _mprisPlayer = p;
-                return;
-            }
-        }
-        _mprisPlayer = list[0];
-    }
 
     Process {
         id: mprisPosProc
@@ -696,9 +679,9 @@ Scope {
         triggeredOnStart: true
         repeat: true
         onTriggered: {
-            launcher._refreshMpris();
+            Root.MprisService.refresh();
             if (launcher._mprisPlayer) {
-                var playing = launcher._mprisPlayer.isPlaying || launcher._mprisPlayer.playbackState === MprisPlaybackState.Playing;
+                var playing = Root.MprisService.isPlaying;
                 if (playing && launcher._liveMusicPos < launcher._mprisPlayer.length) {
                     launcher._liveMusicPos = Math.min(launcher._mprisPlayer.length, launcher._liveMusicPos + 1);
                 }
@@ -816,7 +799,7 @@ Scope {
         searchText = "/music ";
         panelVisible = true;
         selectedIndex = 0;
-        _refreshMpris();
+        Root.MprisService.refresh();
     }
 
     function toggleMusic() {
@@ -836,7 +819,7 @@ Scope {
             if (allApps.length === 0) appsReadProc.running = true;
             refreshWallpapers();
             shaderCurrentProc.running = true;
-            if (currentMode === "music") _refreshMpris();
+            if (currentMode === "music") Root.MprisService.refresh();
         } else {
             if (launcherWindowRef) {
                 launcherWindowRef.requestClose();
@@ -1224,7 +1207,7 @@ Scope {
                         if (launcher.currentMode === "actions") {
                             var actCount = launcher.filteredActions.length;
                             if (actCount === 0) return 130;
-                            return Math.min(460, actCount * 58 + 92);
+                            return Math.min(460, actCount * 60 + 92);
                         }
                         var appCount = launcher.filteredApps.length;
                         if (appCount === 0) return 130;
@@ -2010,47 +1993,44 @@ Scope {
                         clip: true
 
                         function scrollToCard(index, immediate) {
-                            var itemWidth = 236 + 16;
-                            var targetX = Math.max(0, index * itemWidth - (gadgetsCarousel.width - 236) / 2);
-                            var maxX = Math.max(0, gadgetsCarousel.contentWidth - gadgetsCarousel.width);
-                            targetX = Math.min(maxX, targetX);
+                            if (index < 0 || !gadgetsCarousel) return;
                             if (immediate) {
-                                gadgetsCarousel.contentX = targetX;
-                            } else {
-                                gadgetsScrollAnim.to = targetX;
-                                gadgetsScrollAnim.restart();
+                                gadgetsCarousel.positionViewAtIndex(index, ListView.Center);
                             }
-                        }
-
-                        NumberAnimation {
-                            id: gadgetsScrollAnim
-                            target: gadgetsCarousel
-                            property: "contentX"
-                            duration: 160
-                            easing.type: Easing.OutCubic
+                            gadgetsCarousel.currentIndex = index;
                         }
 
                         ListView {
                             id: gadgetsCarousel
                             anchors.fill: parent
-                            anchors.topMargin: 8
+                            anchors.topMargin: 12
                             anchors.bottomMargin: 4
                             orientation: ListView.Horizontal
-                            spacing: 16
-                            clip: true
+                            spacing: 24
+                            clip: false
+
+                            preferredHighlightBegin: (width - 260) / 2
+                            preferredHighlightEnd: (width - 260) / 2
+                            highlightRangeMode: ListView.StrictlyEnforceRange
+                            highlightMoveDuration: 240
 
                             flickDeceleration: 1800
                             maximumFlickVelocity: 3000
                             boundsBehavior: Flickable.StopAtBounds
-                            highlightRangeMode: ListView.NoHighlightRange
 
                             model: launcher.filteredGadgets
                             currentIndex: launcher.selectedIndex
 
+                            onWidthChanged: {
+                                if (launcher.currentMode === "gadgets") {
+                                    gadgetsCarousel.positionViewAtIndex(launcher.selectedIndex, ListView.Center);
+                                }
+                            }
+
                             delegate: Item {
-                                width: 236
-                                height: 226
-                                z: (cardItem && cardItem.isHovered) ? 100 : (launcher.selectedIndex === index ? 20 : 1)
+                                width: 260
+                                height: 276
+                                z: (cardItem && cardItem.isHovered) ? 100 : (launcher.selectedIndex === index ? 50 : 1)
 
                                 readonly property var itemData: modelData
 
@@ -2075,21 +2055,30 @@ Scope {
                                 }
                             }
 
-                            // Desplazamiento horizontal fluido
+                            // Desplazamiento por pasos de selección para mantener centrado el activo
                             WheelHandler {
                                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                property real accumulatedDelta: 0
                                 onWheel: function(event) {
                                     var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
-                                    var step = delta * 1.8;
-                                    var targetX = gadgetsCarousel.contentX - step;
-                                    var maxX = Math.max(0, gadgetsCarousel.contentWidth - gadgetsCarousel.width);
-                                    gadgetsCarousel.contentX = Math.max(0, Math.min(maxX, targetX));
+                                    accumulatedDelta += delta;
+                                    if (accumulatedDelta <= -50) {
+                                        accumulatedDelta = 0;
+                                        if (launcher.selectedIndex < launcher.filteredGadgets.length - 1) {
+                                            launcher.selectedIndex++;
+                                        }
+                                    } else if (accumulatedDelta >= 50) {
+                                        accumulatedDelta = 0;
+                                        if (launcher.selectedIndex > 0) {
+                                            launcher.selectedIndex--;
+                                        }
+                                    }
                                 }
                             }
 
                             Component.onCompleted: {
                                 if (launcher.currentMode === "gadgets") {
-                                    gadgetsView.scrollToCard(launcher.selectedIndex, true);
+                                    gadgetsCarousel.positionViewAtIndex(launcher.selectedIndex, ListView.Center);
                                 }
                             }
                         }
@@ -2100,10 +2089,10 @@ Scope {
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
-                            width: 32
+                            width: 48
                             z: 50
                             enabled: false
-                            visible: gadgetsCarousel.contentX > 6
+                            visible: gadgetsCarousel.currentIndex > 0
                             opacity: visible ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                             gradient: Gradient {
@@ -2119,10 +2108,10 @@ Scope {
                             anchors.right: parent.right
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
-                            width: 32
+                            width: 48
                             z: 50
                             enabled: false
-                            visible: gadgetsCarousel.contentX < (gadgetsCarousel.contentWidth - gadgetsCarousel.width - 6)
+                            visible: gadgetsCarousel.currentIndex < launcher.filteredGadgets.length - 1
                             opacity: visible ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                             gradient: Gradient {
@@ -2136,7 +2125,7 @@ Scope {
                             target: launcher
                             function onSelectedIndexChanged() {
                                 if (launcher.currentMode === "gadgets" && gadgetsCarousel) {
-                                    gadgetsView.scrollToCard(launcher.selectedIndex, false);
+                                    gadgetsCarousel.currentIndex = launcher.selectedIndex;
                                 }
                             }
                         }
@@ -2437,7 +2426,7 @@ Scope {
                                         property real progress: (launcher._mprisPlayer && launcher._mprisPlayer.length > 0)
                                             ? Math.min(Math.max(effectivePos / launcher._mprisPlayer.length, 0.0), 1.0)
                                             : 0.0
-                                        property bool isPlaying: launcher._mprisPlayer && (launcher._mprisPlayer.isPlaying || launcher._mprisPlayer.playbackState === MprisPlaybackState.Playing)
+                                        property bool isPlaying: Root.MprisService.isPlaying
                                         property real wavePhase: 0.0
 
                                         NumberAnimation on wavePhase {
@@ -2556,7 +2545,7 @@ Scope {
 
                                         Text {
                                             anchors.centerIn: parent
-                                            text: launcher._mprisPlayer && (launcher._mprisPlayer.isPlaying || launcher._mprisPlayer.playbackState === MprisPlaybackState.Playing) ? "pause" : "play_arrow"
+                                            text: Root.MprisService.isPlaying ? "pause" : "play_arrow"
                                             font.family: Root.Theme.iconFont
                                             font.pixelSize: 24
                                             color: Root.Theme.tileActiveText

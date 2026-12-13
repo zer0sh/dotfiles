@@ -2,6 +2,19 @@
 
 set -u
 
+# Usage: record [region|full] [audio]
+#   region  record a selected area instead of the whole screen
+#   audio   include the desktop audio (default sink monitor), not the microphone
+MODE="full"
+AUDIO=0
+for arg in "$@"; do
+    case "$arg" in
+        region) MODE="region" ;;
+        full)   MODE="full" ;;
+        audio)  AUDIO=1 ;;
+    esac
+done
+
 OUTPUT_DIR="$HOME/Videos/Recordings"
 PID_FILE="/tmp/hypr-wf-recorder.pid"
 START_FILE="/tmp/hypr-wf-recorder.started"
@@ -29,7 +42,41 @@ fi
 rm -f "$PID_FILE"
 output="$OUTPUT_DIR/recording-$(date +%Y-%m-%d_%H-%M-%S).mp4"
 
-wf-recorder -f "$output" >"$LOG_FILE" 2>&1 &
+label="full screen"
+recorder_args=(-f "$output")
+if [ "$MODE" = "region" ]; then
+    # Only one area selection at a time; a stuck/duplicated slurp must not pile up
+    exec 9>"/tmp/hypr-wf-recorder.select.lock"
+    if ! flock -n 9; then
+        notify-send "Screen Recording" "An area selection is already open"
+        exit 1
+    fi
+    # slurp blocks forever when stdin is a pipe (e.g. launched from Quickshell)
+    region="$(slurp < /dev/null 2>/dev/null)"
+    # Release and close lock FD before wf-recorder spawns in the background
+    flock -u 9
+    exec 9>&-
+    if [ -z "$region" ]; then
+        notify-send "Screen Recording" "Selection cancelled"
+        exit 1
+    fi
+    recorder_args=(-g "$region" -f "$output")
+    label="selected area"
+fi
+
+if [ "$AUDIO" = "1" ]; then
+    sink="$(pactl get-default-sink 2>/dev/null || true)"
+    audio_source="${sink}.monitor"
+    if [ -n "$sink" ] && pactl list short sources 2>/dev/null | awk '{print $2}' | grep -qx "$audio_source"; then
+        # wf-recorder only accepts the device attached to the flag (-aDEV or --audio=DEV)
+        recorder_args+=("--audio=$audio_source")
+        label="$label with PC audio"
+    else
+        notify-send "Screen Recording" "Desktop audio source not found; recording video only"
+    fi
+fi
+
+wf-recorder "${recorder_args[@]}" >"$LOG_FILE" 2>&1 &
 recorder_pid=$!
 echo "$recorder_pid" > "$PID_FILE"
 
@@ -45,4 +92,4 @@ fi
 start_ts=$(date +%s)
 echo "$start_ts" > "$START_FILE"
 qs ipc call recording start "$start_ts" 2>/dev/null || quickshell ipc call recording start "$start_ts" 2>/dev/null || true
-notify-send "Screen Recording" "Recording started"
+notify-send "Screen Recording" "Recording $label started"
