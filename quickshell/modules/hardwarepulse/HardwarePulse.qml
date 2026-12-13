@@ -132,57 +132,39 @@ Scope {
                     mainCard.isDragging = true;
                 }
 
+                onPositionChanged: {
+                    if (drag.active) {
+                        if (!Root.GadgetsManager.isDraggingGadget) {
+                            Root.GadgetsManager.startDrag("hardwarepulse", mainCard.x, mainCard.y, mainCard.width, mainCard.height, false);
+                        } else {
+                            Root.GadgetsManager.updateDrag(mainCard.x, mainCard.y, mainCard.width, mainCard.height);
+                        }
+                    }
+                }
+
                 onReleased: {
-                    var fx = Math.round(mainCard.x);
-                    var fy = Math.round(mainCard.y);
+                    var didDrag = Root.GadgetsManager.isDraggingGadget && Root.GadgetsManager.activeDragId === "hardwarepulse";
+                    var fx = didDrag ? Root.GadgetsManager.snapToGrid(mainCard.x) : Math.round(mainCard.x);
+                    var fy = didDrag ? Root.GadgetsManager.snapToGrid(mainCard.y) : Math.round(mainCard.y);
                     hardwarePulse.posX = fx;
                     hardwarePulse.posY = fy;
                     Root.GadgetsManager.setPosition("hardwarepulse", fx, fy);
                     mainCard.isDragging = false;
+                    Root.GadgetsManager.endDrag();
+                }
+
+                onCanceled: {
+                    mainCard.isDragging = false;
+                    Root.GadgetsManager.endDrag();
                 }
             }
 
-            // Botón sutil de actualizar color al pasar el cursor
-            Text {
-                id: colorBtn
-                anchors.verticalCenter: closeBtn.verticalCenter
-                anchors.right: closeBtn.left
-                anchors.rightMargin: 10
-                z: 100
-                text: "󰑐"
-                font.family: Root.Theme.iconFont
-                font.pixelSize: 14
-                color: colorHover.hovered ? hardwarePulse.gadgetColor : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
-                opacity: dragArea.containsMouse ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
-
-                HoverHandler { id: colorHover }
-                TapHandler {
-                    enabled: dragArea.containsMouse
-                    onTapped: Root.GadgetsManager.cycleColor("hardwarepulse", Root.Theme.gadgetPalette.length)
-                }
-            }
-
-            // Botón sutil de cierre al pasar el cursor
-            Text {
-                id: closeBtn
-                anchors.top: parent.top
-                anchors.right: parent.right
-                anchors.margins: 6
-                z: 100
-                text: "✕"
-                font.family: Root.Theme.fontFamily
-                font.pixelSize: 13
-                font.weight: Font.Bold
-                color: closeHover.hovered ? Root.Theme.error : Qt.rgba(Root.Theme.textSecondary.r, Root.Theme.textSecondary.g, Root.Theme.textSecondary.b, 0.45)
-                opacity: dragArea.containsMouse ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
-
-                HoverHandler { id: closeHover }
-                TapHandler {
-                    enabled: dragArea.containsMouse
-                    onTapped: Root.GadgetsManager.setEnabled("hardwarepulse", false)
-                }
+            // Botones flotantes de actualizar color y cerrar al pasar el cursor
+            HoverHandler { id: cardHover }
+            Root.GadgetActionBar {
+                gadgetId: "hardwarepulse"
+                accentColor: hardwarePulse.gadgetColor
+                parentHovered: cardHover.hovered || dragArea.containsMouse
             }
 
             ColumnLayout {

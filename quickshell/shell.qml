@@ -66,6 +66,10 @@ ShellRoot {
         onRequestWallpaperPicker: appLauncher.openWallpapers()
     }
 
+    GadgetDragGrid {
+        id: gadgetDragGrid
+    }
+
     PowerMenu.PowerMenu {
         id: powerMenu
     }

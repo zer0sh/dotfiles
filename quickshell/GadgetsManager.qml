@@ -59,6 +59,44 @@ QtObject {
 
     signal stateChanged()
 
+    // ── Drag & Grid Guide State ──────────────────────────────────
+    readonly property int gridStep: 40
+    readonly property int snapStep: 20
+    property bool isDraggingGadget: false
+    property string activeDragId: ""
+    property real activeDragX: 0
+    property real activeDragY: 0
+    property real activeDragWidth: 0
+    property real activeDragHeight: 0
+    property bool activeDragIsOverlay: false
+
+    function snapToGrid(value) {
+        return Math.round(value / manager.snapStep) * manager.snapStep;
+    }
+
+    function startDrag(gadgetId, x, y, w, h, isOverlay) {
+        manager.activeDragId = gadgetId;
+        manager.activeDragX = x;
+        manager.activeDragY = y;
+        manager.activeDragWidth = w;
+        manager.activeDragHeight = h;
+        manager.activeDragIsOverlay = !!isOverlay;
+        manager.isDraggingGadget = true;
+    }
+
+    function updateDrag(x, y, w, h) {
+        manager.activeDragX = x;
+        manager.activeDragY = y;
+        if (w !== undefined) manager.activeDragWidth = w;
+        if (h !== undefined) manager.activeDragHeight = h;
+    }
+
+    function endDrag() {
+        manager.isDraggingGadget = false;
+        manager.activeDragId = "";
+        manager.activeDragIsOverlay = false;
+    }
+
     // ── Lectura persistente al iniciar ───────────────────────────
     property Process readProc: Process {
         id: readProc
