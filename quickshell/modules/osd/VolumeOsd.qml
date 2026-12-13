@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Services.Pipewire
 import "../.." as Root
 
 // VolumeOsd — Dynamic Island style anchored directly beneath Waybar
@@ -11,14 +10,9 @@ import "../.." as Root
 Scope {
     id: volumeOsd
 
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink]
-    }
-
-    property var  audio:          Pipewire.defaultAudioSink
-    readonly property real currentVolume: audio && audio.audio ? audio.audio.volume : 0
-    readonly property bool currentMuted:  audio && audio.audio ? audio.audio.muted  : false
-    readonly property int  volumePercent: Math.round(currentVolume * 100)
+    readonly property real currentVolume: Root.AudioService.sinkVolume
+    readonly property bool currentMuted:  Root.AudioService.sinkMuted
+    readonly property int  volumePercent: Root.AudioService.sinkVolumePercent
 
     // Ignore initial Pipewire property population on startup
     property bool _ready: false

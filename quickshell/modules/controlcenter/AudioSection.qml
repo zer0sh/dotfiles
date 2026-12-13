@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell.Io
-import Quickshell.Services.Pipewire
 import "../.." as Root
 
 Item {
@@ -20,17 +19,13 @@ Item {
     property bool loading: false
     property bool restoringDefault: false
 
-    // Track PipeWire native default sink and source for instant event updates without polling
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
-    }
-
+    // Listen to centralized AudioService for default sink/source changes without duplicating PwObjectTracker
     Connections {
-        target: Pipewire
-        function onDefaultAudioSinkChanged() {
+        target: Root.AudioService
+        function onDefaultSinkChanged() {
             if (audioPanel.x === 0) audioPanel.refresh();
         }
-        function onDefaultAudioSourceChanged() {
+        function onDefaultSourceChanged() {
             if (audioPanel.x === 0) audioPanel.refresh();
         }
     }
@@ -78,10 +73,10 @@ Item {
         }
     }
 
-    // 4. Restore OS default sink/source via WirePlumber + priority safeguards
+    // 4. Full audio reset: restart the PipeWire stack, then restore OS defaults
     Process {
         id: restoreProc
-        command: ["/home/zero/dotfiles/quickshell/scripts/audio-manager.py", "restore-default"]
+        command: ["/home/zero/dotfiles/quickshell/scripts/audio-manager.py", "reset"]
         stdout: StdioCollector {
             onStreamFinished: {
                 audioPanel.restoringDefault = false;
@@ -327,7 +322,7 @@ Item {
                     }
 
                     Text {
-                        text: "Reset Default"
+                        text: "Reset Audio"
                         font.family: Root.Theme.fontFamily
                         font.pixelSize: Root.Theme.fontSizeXS
                         font.weight: Font.Medium
@@ -773,8 +768,8 @@ Item {
                                 function applyVol(mx) {
                                     var pct = Math.max(0, Math.min(100, Math.round((mx / width) * 100)));
                                     deviceCard.displayVolume = pct;
-                                    if (modelData.isDefault && audioPanel.currentTab === "outputs" && Pipewire.defaultAudioSink && Pipewire.defaultAudioSink.audio) {
-                                        Pipewire.defaultAudioSink.audio.volume = pct / 100.0;
+                                    if (modelData.isDefault && audioPanel.currentTab === "outputs") {
+                                        Root.AudioService.setSinkVolume(pct / 100.0);
                                     }
                                     if (!devVolThrottler.running) {
                                         devVolThrottler.start();

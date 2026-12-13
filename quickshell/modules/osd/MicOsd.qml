@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Services.Pipewire
 import "../.." as Root
 
 // MicOsd — Dynamic Island style anchored directly beneath Waybar
@@ -11,15 +10,10 @@ import "../.." as Root
 Scope {
     id: micOsd
 
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSource]
-    }
-
-    property var  audio:          Pipewire.defaultAudioSource
-    readonly property bool isMonitorSource: !audio || !audio.audio || audio.isSink === true || audio === Pipewire.defaultAudioSink || (audio.name ? (audio.name.endsWith(".monitor") || audio.name.startsWith("alsa_output.")) : false)
-    readonly property real currentVolume: (!isMonitorSource && audio && audio.audio) ? audio.audio.volume : 0
-    readonly property bool currentMuted:  (!isMonitorSource && audio && audio.audio) ? audio.audio.muted  : true
-    readonly property int  volumePercent: Math.round(currentVolume * 100)
+    readonly property bool isMonitorSource: Root.AudioService.isMonitorSource
+    readonly property real currentVolume:   Root.AudioService.sourceVolume
+    readonly property bool currentMuted:    Root.AudioService.sourceMuted
+    readonly property int  volumePercent:   Root.AudioService.sourceVolumePercent
 
     // Ignore initial Pipewire property population on startup
     property bool _ready: false

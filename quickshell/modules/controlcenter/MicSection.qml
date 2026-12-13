@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
-import Quickshell.Services.Pipewire
 import "../.." as Root
 
 // Circular Microphone Controller (Material You Pixel style)
@@ -13,16 +12,11 @@ Item {
     implicitWidth: 94
     implicitHeight: 94
 
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSource]
-    }
-
-    property var audio: Pipewire.defaultAudioSource
-    readonly property bool isMonitorSource: !audio || !audio.audio || audio.isSink === true || audio === Pipewire.defaultAudioSink || (audio.name ? (audio.name.endsWith(".monitor") || audio.name.startsWith("alsa_output.")) : false)
-    readonly property real currentVolume: (!isMonitorSource && audio && audio.audio) ? audio.audio.volume : 0
-    readonly property bool currentMuted: (!isMonitorSource && audio && audio.audio) ? audio.audio.muted : true
-    readonly property string sourceName: (!isMonitorSource && audio && audio.description) ? audio.description : "Microphone"
-    readonly property int volumePercent: Math.round(currentVolume * 100)
+    readonly property bool isMonitorSource: Root.AudioService.isMonitorSource
+    readonly property real currentVolume: Root.AudioService.sourceVolume
+    readonly property bool currentMuted: Root.AudioService.sourceMuted
+    readonly property string sourceName: Root.AudioService.sourceName
+    readonly property int volumePercent: Root.AudioService.sourceVolumePercent
 
     Process {
         id: setVolProc
@@ -47,9 +41,7 @@ Item {
     function setVolume(value) {
         if (isMonitorSource) return;
         var clamped = Math.min(Math.max(value, 0.0), 1.0);
-        if (audio && audio.audio) {
-            audio.audio.volume = clamped;
-        }
+        Root.AudioService.setSourceVolume(clamped);
         micVolThrottler.targetVol = clamped;
         if (!micVolThrottler.running)
             micVolThrottler.restart();
@@ -57,9 +49,7 @@ Item {
 
     function toggleMute() {
         if (isMonitorSource) return;
-        if (audio && audio.audio) {
-            audio.audio.muted = !audio.audio.muted;
-        }
+        Root.AudioService.toggleSourceMute();
         muteProc.running = true;
     }
 

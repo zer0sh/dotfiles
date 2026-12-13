@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Pipewire
 import "../.." as Root
 import "../notifications" as Notifications
 
@@ -33,14 +32,9 @@ Item {
     property int batteryLevel: 0
     property bool batteryCharging: false
 
-    // ── Volume state (native Pipewire) ──
-    property var nativeAudio: Pipewire.defaultAudioSink
-    readonly property real currentVolume: nativeAudio && nativeAudio.audio ? nativeAudio.audio.volume : 0
-    readonly property bool currentMuted: nativeAudio && nativeAudio.audio ? nativeAudio.audio.muted : false
-
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink]
-    }
+    // ── Volume state (via AudioService) ──
+    readonly property real currentVolume: Root.AudioService.sinkVolume
+    readonly property bool currentMuted: Root.AudioService.sinkMuted
 
     // ── Clock ──
     property string timeText: Qt.formatDateTime(new Date(), "HH:mm")
