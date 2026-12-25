@@ -353,8 +353,65 @@ Re-run the installer command above to update to the latest stable release, and r
 
 ---
 
+## Proton Compatibility & Gaming Setup
+
+For gaming on this hardware profile (**AMD Ryzen 7 7735HS** Zen 3+ with `x86-64-v3` support + **AMD Radeon 680M** RDNA 2 iGPU on `amdgpu` / Mesa RADV), Steam uses custom Proton builds installed in `~/.local/share/Steam/compatibilitytools.d/`.
+
+### Recommended Proton Tiers
+
+| Tier | Build | Purpose |
+| :--- | :--- | :--- |
+| **Primary (Default)** | `proton-cachyos-11.0-20261204-slr-x86_64_v3` | Compiled with `x86-64-v3` optimizations (AVX2/FMA) for Zen 3+, reducing CPU overhead and improving performance when sharing TDP/memory with the Radeon 680M iGPU. |
+| **Compatibility Fallback** | `GE-Proton11-19` | Includes extra media codecs (prevents black screens in cutscenes) and rapid community fixes for launchers or game-specific issues. |
+| **Official Fallback** | `Proton Experimental` / `Proton Hotfix` | Valve's bleeding-edge channel for day-one releases and anti-cheat multiplayer titles. |
+
+### Installing / Updating Custom Proton Builds
+
+Both builds extract directly into `~/.local/share/Steam/compatibilitytools.d/` (which is symlinked with `~/.steam/steam/compatibilitytools.d/`):
+
+```bash
+mkdir -p /tmp/proton_dl "$HOME/.local/share/Steam/compatibilitytools.d"
+
+# 1. Proton-CachyOS (x86_64_v3 build for Ryzen 7000 / Zen 3+)
+curl -fSL -o /tmp/proton_dl/proton-cachyos.tar.xz \
+  "https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-11.0-20261204-slr/proton-cachyos-11.0-20261204-slr-x86_64_v3.tar.xz"
+tar -xf /tmp/proton_dl/proton-cachyos.tar.xz -C "$HOME/.local/share/Steam/compatibilitytools.d/"
+
+# 2. GE-Proton
+curl -fSL -o /tmp/proton_dl/GE-Proton11-19.tar.gz \
+  "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-19/GE-Proton11-19-x86_64.tar.gz"
+tar -xf /tmp/proton_dl/GE-Proton11-19.tar.gz -C "$HOME/.local/share/Steam/compatibilitytools.d/"
+
+rm -rf /tmp/proton_dl
+```
+
+Restart Steam after extracting so the new compatibility tools appear in the client.
+
+### Setting the Default Compatibility Tool
+
+1. **In Steam UI:** Open **Steam → Settings → Compatibility**, enable **Enable Steam Play for all other titles**, and select **`proton-cachyos-11.0-20261204-slr-x86_64_v3`** as the default tool.
+2. **Per-game override:** If a title has cutscene codec or launcher issues, open **Properties → Compatibility → Force the use of a specific Steam Play compatibility tool** and switch that game to **`GE-Proton11-19`**.
+
+!!! note "Editing `config.vdf` directly"
+    Steam stores the global default under `"CompatToolMapping" -> "0"` in `~/.local/share/Steam/config/config.vdf`. Always close Steam completely before editing `config.vdf`, otherwise the running client overwrites manual changes on exit.
+
+### Recommended Launch Options
+
+`gamemode` is installed on the system and can be combined with [Gamescope](../hyprland/xwayland.md#2-gamescope-recommended-micro-compositor) in **Properties → General → Launch Options**:
+
+```bash
+# Standard (GameMode CPU governor & I/O priority)
+gamemoderun %command%
+
+# With Gamescope micro-compositor (recommended for XWayland fullscreen/scaling)
+gamemoderun gamescope -W 1920 -H 1200 -f -- %command%
+```
+
+---
+
 ## Related Documentation
 
 * [Matugen Dynamic Theming Engine](matugen.md): Material Design 3 palette generator and templates.
 * [Hyprland Compositor](../hyprland/index.md): Compositor configuration and window rules.
+* [XWayland, Window Rules & Gaming](../hyprland/xwayland.md#gaming-on-hyprland-steam-wineproton-gamescope): Hyprland tiling/fullscreen rules and system-wide Gamescope setup for Steam and Wine/Proton games.
 * [Quickshell Control Center](../quickshell/index.md): Wallpaper selection and real-time palette trigger.
