@@ -456,6 +456,7 @@ Scope {
         { id: "theme", name: "Theme Carousel", desc: "Explore and apply Material You visual palettes", icon: "󰏘", aliases: ["tema", "palette", "color"] },
         { id: "music", name: "Music Player", desc: "Media controls, track details and playback", icon: "󰎆", aliases: ["music", "musica", "player", "reproductor"] },
         { id: "gadgets", name: "Desktop Gadgets", desc: "Toggle and manage desktop widgets", icon: "󱂬", aliases: ["widgets", "widget", "gadget", "clock", "calendar"] },
+        { id: "power", name: "Power & TDP", desc: "Switch performance profiles and adjust RyzenAdj TDP", icon: "󰓅", aliases: ["power", "tdp", "gaming", "energia", "rendimiento", "ryzenadj", "powermode"] },
         { id: "lock", name: "Lock Screen", desc: "Lock desktop session with Hyprlock", icon: "󰌾", aliases: ["bloquear", "hyprlock"] },
         { id: "sleep", name: "Suspend", desc: "Suspend system to RAM", icon: "󰒲", aliases: ["suspender", "standby"] },
         { id: "reboot", name: "Restart System", desc: "Reboot computer", icon: "󰜉", aliases: ["reiniciar", "restart"] },
@@ -722,7 +723,12 @@ Scope {
 
         launcher.panelVisible = false;
 
-        if (act.id === "lock") {
+        if (act.id === "power") {
+            launcher.panelVisible = false;
+            actionExecProc.command = ["qs", "ipc", "call", "powermode", "open"];
+            actionExecProc.running = true;
+            return;
+        } else if (act.id === "lock") {
             actionExecProc.command = ["hyprlock"];
             actionExecProc.running = true;
         } else if (act.id === "sleep") {
@@ -1146,7 +1152,7 @@ Scope {
                     id: launcherCardBg
                     anchors.fill: parent
                     radius: 28
-                    color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.78)
+                    color: Root.Theme.panelColor(Root.Theme.panelBg, 0.78)
                     border.width: 1.5
                     border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.60)
                 }

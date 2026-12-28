@@ -173,7 +173,7 @@ PanelWindow {
                 width: coordText.implicitWidth + 14
                 height: 22
                 radius: 11
-                color: Qt.rgba(Theme.panelBg.r, Theme.panelBg.g, Theme.panelBg.b, 0.88)
+                color: Theme.panelColor(Theme.panelBg, 0.88)
                 border.width: 1
                 border.color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.45)
 

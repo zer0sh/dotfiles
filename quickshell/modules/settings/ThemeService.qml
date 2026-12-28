@@ -93,6 +93,22 @@ QtObject {
         id: actionProc
     }
 
+    property Process transparencyProc: Process {
+        id: transparencyProc
+    }
+
+    readonly property bool transparencyEnabled: Root.Theme.transparencyEnabled
+
+    function setTransparency(enabled) {
+        var next = !!enabled;
+        Root.Theme.transparencyEnabled = next;
+        transparencyProc.command = [
+            "/home/zero/.config/quickshell/scripts/set-transparency.sh",
+            next ? "true" : "false"
+        ];
+        transparencyProc.running = true;
+    }
+
     // Switch between modes. Rule: MUST KEEP AT LEAST ONE ACTIVE.
     // If clicking to toggle the currently active mode, it remains active.
     function setMode(mode) {

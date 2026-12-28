@@ -289,7 +289,7 @@ Scope {
                     id: osdCardBg
                     anchors.fill: parent
                     radius: 24
-                    color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.90)
+                    color: Root.Theme.panelColor(Root.Theme.panelBg, 0.90)
                     border.width: 1.5
                     border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.60)
                 }

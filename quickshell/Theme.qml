@@ -15,6 +15,7 @@ QtObject {
     property string customAccent: "#FF2B44"
     property string activeMatugenScheme: "scheme-vibrant"
     property string currentWallpaper: ""
+    property bool transparencyEnabled: true
 
     property IpcHandler ipcHandler: IpcHandler {
         target: "theme"
@@ -23,6 +24,7 @@ QtObject {
             accentFile.reload()
             schemeFile.reload()
             wallpaperFile.reload()
+            transparencyFile.reload()
             Local.MatugenPalette.reload()
         }
         function setTheme(name: string): void {
@@ -82,6 +84,19 @@ QtObject {
             var w = text().trim()
             if (w !== "") {
                 themeSingleton.currentWallpaper = w
+            }
+        }
+        onFileChanged: reload()
+    }
+
+    property FileView transparencyFile: FileView {
+        path: "/home/zero/.config/quickshell/transparency-enabled"
+        blockLoading: true
+        watchChanges: true
+        onLoaded: {
+            var val = text().trim().toLowerCase()
+            if (val !== "") {
+                themeSingleton.transparencyEnabled = (val !== "false" && val !== "0" && val !== "off")
             }
         }
         onFileChanged: reload()
@@ -292,7 +307,11 @@ QtObject {
 
     // Shelf
     readonly property color _shelfBgColor: _t.shelfBg
-    readonly property color shelfBg: Qt.rgba(_shelfBgColor.r, _shelfBgColor.g, _shelfBgColor.b, 0.85)
+    readonly property color shelfBg: Qt.rgba(_shelfBgColor.r, _shelfBgColor.g, _shelfBgColor.b, transparencyEnabled ? 0.85 : 1.0)
+
+    function panelColor(baseColor, alphaValue) {
+        return Qt.rgba(baseColor.r, baseColor.g, baseColor.b, transparencyEnabled ? alphaValue : 1.0)
+    }
 
     // ── Backward-compatible aliases ────────────────────────────────
     // Used by shelf, controlcenter, and other modules

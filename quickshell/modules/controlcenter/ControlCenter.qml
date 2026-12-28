@@ -141,7 +141,7 @@ Scope {
 
     function setPowerProfile(profile) {
         controlCenter.powerProfile = profile
-        setPowerProfileProc.command = ["powerprofilesctl", "set", profile]
+        setPowerProfileProc.command = ["/home/zero/.local/bin/power-mode", "set", profile]
         setPowerProfileProc.running = true
     }
 
@@ -161,7 +161,7 @@ Scope {
         var next = "balanced"
         if (powerProfile === "balanced") next = "performance"
         else if (powerProfile === "performance") next = "power-saver"
-        setPowerProfileProc.command = ["powerprofilesctl", "set", next]
+        setPowerProfileProc.command = ["/home/zero/.local/bin/power-mode", "set", next]
         setPowerProfileProc.running = true
         powerProfile = next
     }
@@ -619,7 +619,7 @@ Scope {
                     id: floatingCardBg
                     anchors.fill: parent
                     radius: Math.max(0, panelWindow._seedRadius + (28 - panelWindow._seedRadius) * panelWindow._morphR)
-                    color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g, Root.Theme.panelBg.b, 0.78)
+                    color: Root.Theme.panelColor(Root.Theme.panelBg, 0.78)
                     border.width: 1.5
                     border.color: Qt.rgba(Root.Theme.panelBorder.r, Root.Theme.panelBorder.g, Root.Theme.panelBorder.b, 0.60)
                 }

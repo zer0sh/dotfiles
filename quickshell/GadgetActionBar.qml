@@ -21,7 +21,7 @@ Rectangle {
     height: 30
     radius: 15
 
-    color: Qt.rgba(Theme.panelBg.r, Theme.panelBg.g, Theme.panelBg.b, 0.90)
+    color: Theme.panelColor(Theme.panelBg, 0.90)
     border.width: 1
     border.color: Qt.rgba(Theme.panelBorder.r, Theme.panelBorder.g, Theme.panelBorder.b, 0.85)
 

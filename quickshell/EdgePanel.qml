@@ -261,7 +261,7 @@ Item {
             id: floatingCardBg
             anchors.fill: parent
             radius: Math.max(0, edgePanel._seedRadius + (edgePanel.shoulderRadius - edgePanel._seedRadius) * edgePanel._morphR)
-            color: Qt.rgba(edgePanel.panelFillColor.r, edgePanel.panelFillColor.g, edgePanel.panelFillColor.b, 0.78)
+            color: Root.Theme.panelColor(edgePanel.panelFillColor, 0.78)
             border.width: 1.5
             border.color: edgePanel.accentColor
         }

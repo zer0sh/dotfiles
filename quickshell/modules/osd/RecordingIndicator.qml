@@ -105,8 +105,7 @@ Scope {
             width: 174
             height: 36
             radius: height / 2
-            color: Qt.rgba(Root.Theme.panelBg.r, Root.Theme.panelBg.g,
-                           Root.Theme.panelBg.b, 0.94)
+            color: Root.Theme.panelColor(Root.Theme.panelBg, 0.94)
             border.width: 1
             border.color: Qt.rgba(Root.Theme.error.r, Root.Theme.error.g,
                                   Root.Theme.error.b, 0.65)

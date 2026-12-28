@@ -586,6 +586,106 @@ Scope {
                                             }
                                         }
 
+                                        // ── Background Transparency Toggle ──
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: transparencyRow.height + 32
+                                            radius: 20
+                                            color: Root.Theme.surfaceContainer
+                                            border.width: 1
+                                            border.color: Settings.ThemeService.transparencyEnabled
+                                                ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.35)
+                                                : Qt.rgba(255, 255, 255, 0.06)
+
+                                            Behavior on border.color { ColorAnimation { duration: 180 } }
+
+                                            RowLayout {
+                                                id: transparencyRow
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                anchors.leftMargin: 18
+                                                anchors.rightMargin: 18
+                                                spacing: 14
+
+                                                Rectangle {
+                                                    Layout.preferredWidth: 42
+                                                    Layout.preferredHeight: 42
+                                                    radius: 21
+                                                    color: Settings.ThemeService.transparencyEnabled
+                                                        ? Qt.rgba(Root.Theme.primary.r, Root.Theme.primary.g, Root.Theme.primary.b, 0.2)
+                                                        : Root.Theme.surfaceContainerHigh
+
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "opacity"
+                                                        font.family: Root.Theme.iconFont
+                                                        font.pixelSize: 22
+                                                        color: Settings.ThemeService.transparencyEnabled
+                                                            ? Root.Theme.primary
+                                                            : Root.Theme.textSecondary
+                                                    }
+                                                }
+
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+
+                                                    Text {
+                                                        text: "Background Transparency"
+                                                        font.family: Root.Theme.fontFamily
+                                                        font.pixelSize: 15
+                                                        font.weight: Font.DemiBold
+                                                        color: Root.Theme.textPrimary
+                                                    }
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        wrapMode: Text.WordWrap
+                                                        text: "Translucent surfaces, window opacity, and blur across Quickshell, Hyprland, and terminals"
+                                                        font.family: Root.Theme.fontFamily
+                                                        font.pixelSize: 12
+                                                        color: Root.Theme.textSecondary
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    Layout.preferredWidth: 48
+                                                    Layout.preferredHeight: 28
+                                                    radius: 14
+                                                    color: Settings.ThemeService.transparencyEnabled
+                                                        ? Root.Theme.primary
+                                                        : Root.Theme.surfaceContainerHigh
+                                                    border.width: 1
+                                                    border.color: Settings.ThemeService.transparencyEnabled
+                                                        ? Root.Theme.primary
+                                                        : Qt.rgba(255, 255, 255, 0.12)
+
+                                                    Behavior on color { ColorAnimation { duration: 180 } }
+
+                                                    Rectangle {
+                                                        width: 20
+                                                        height: 20
+                                                        radius: 10
+                                                        y: 4
+                                                        x: Settings.ThemeService.transparencyEnabled ? 24 : 4
+                                                        color: Settings.ThemeService.transparencyEnabled
+                                                            ? Root.Theme.tileActiveText
+                                                            : Root.Theme.textSecondary
+
+                                                        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                                                        Behavior on color { ColorAnimation { duration: 180 } }
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: Settings.ThemeService.setTransparency(!Settings.ThemeService.transparencyEnabled)
+                                                    }
+                                                }
+                                            }
+                                        }
+
                                         // ── Option 1: Dynamic Wallpaper Colors (Matugen) ──
                                         Rectangle {
                                             Layout.fillWidth: true

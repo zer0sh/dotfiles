@@ -248,9 +248,7 @@ Scope {
                     height: 44
                     width: pillText.implicitWidth + 24
                     radius: 22
-                    color: Qt.rgba(Root.Theme.panelBg.r,
-                                   Root.Theme.panelBg.g,
-                                   Root.Theme.panelBg.b, 0.78)
+                    color: Root.Theme.panelColor(Root.Theme.panelBg, 0.78)
                     border.color: (root.activeIndex >= 0 && root.menuItems[root.activeIndex].isDanger)
                                   ? Root.Theme.error
                                   : Qt.rgba(Root.Theme.primary.r,
@@ -278,9 +276,7 @@ Scope {
                     id: panelCard
                     anchors.fill: parent
                     radius: width / 2
-                    color: Qt.rgba(Root.Theme.panelBg.r,
-                                   Root.Theme.panelBg.g,
-                                   Root.Theme.panelBg.b, 0.76)
+                    color: Root.Theme.panelColor(Root.Theme.panelBg, 0.76)
                     border.color: Qt.rgba(Root.Theme.panelBorder.r,
                                           Root.Theme.panelBorder.g,
                                           Root.Theme.panelBorder.b, 0.60)

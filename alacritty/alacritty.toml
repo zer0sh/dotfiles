@@ -1,10 +1,12 @@
 # Alacritty usa la paleta generada por Matugen.
 [general]
-import = ["/home/zero/.config/themes/current/alacritty.toml"]
+import = [
+  "/home/zero/.config/themes/current/alacritty.toml",
+  "/home/zero/.config/themes/current/transparency-alacritty.toml",
+]
 live_config_reload = true
 
 [window]
-opacity = 0.92
 padding = { x = 15, y = 15 }
 
 [cursor]
